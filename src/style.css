@@ -13,15 +13,6 @@ a{color:#087888;text-underline-offset:3px}
 i{display:inline-flex;align-items:center;justify-content:center;font-style:normal;line-height:1;flex-shrink:0}
 i svg{display:block;width:1.38em;height:1.38em}
 #stage{position:relative;background:#97aebe;isolation:isolate;--campus-bg:url(../assets/poster.webp)}
-#rotateHint{display:none;pointer-events:none;position:absolute;inset:0;z-index:60;align-items:center;justify-content:center;padding:24px;background:#082438d9;backdrop-filter:blur(18px);text-align:center}
-#rotateHint .rotateCard{pointer-events:auto;display:grid;justify-items:center;gap:10px;max-width:300px;padding:26px 24px;border:1px solid #ffffff55;border-radius:24px;background:#10344bd9;box-shadow:0 16px 48px #02132180}
-#rotateHint i{color:var(--teal);font-size:32px}
-#rotateHint strong{font-size:22px;letter-spacing:.06em}
-#rotateHint span{font-size:13px;color:#d3e6e8;line-height:1.6}
-#rotateHint button{margin-top:6px;min-height:44px;padding:0 20px}
-body.portrait-device #rotateHint{display:flex}
-body.portrait-device #rotateHint[hidden]{display:flex}
-body.portrait-device.boot #rotateHint{display:none}
 #scene{position:absolute;inset:0;isolation:isolate;overflow:hidden}
 #world,#veil,#still,#pinboard,#boot{position:absolute;inset:0;width:100%;height:100%}
 #world{display:block;outline:none;touch-action:none;cursor:grab}
@@ -449,9 +440,6 @@ summary{cursor:pointer;font-weight:600}
  .touch #modes button{min-height:clamp(40px,5.5vw,58px)}
  #source{font-size:11px}
  .touch #source{font-size:11px}
-}
-@media(min-aspect-ratio:6/5){
- body.portrait-device #rotateHint{display:none}
 }
 @media(max-aspect-ratio:6/5) and (max-width:540px){
  #head{row-gap:clamp(13px,3vh,33px);column-gap:4px}
