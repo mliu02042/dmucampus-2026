@@ -2,6 +2,8 @@
 
 [打开校园](https://mliu02042.github.io/dmucampus-2026/) · [触屏步行](https://mliu02042.github.io/dmucampus-2026/?touch=1&walk=1) · [西山图书馆](https://mliu02042.github.io/dmucampus-2026/#library) · [学汇楼通道](https://mliu02042.github.io/dmucampus-2026/?walk=1#b161142107)
 
+横向屏幕上画面自动铺满。窄窗口中保留 16∶9 的横向画面，点右上角「横屏全屏」或按 F 进入全屏。若内嵌浏览器限制全屏，可在 Edge 或 Chrome 中打开后按 F11。
+
 打开后可自由俯瞰、步行。触屏电脑点右上角手指图标可切换摇杆。推到外圈加速，另一只手拖动转向。捏合缩放，两指同向划动或长按右下按键升降。步行时点人像键切换跟随镜头。点左上角校名回到罗马柱广场。
 
 键盘可用 WASD、Shift、Q / E、V、F 和 M。自由步行需要 WebGL 2，缺少图形支持时可浏览固定机位全景。

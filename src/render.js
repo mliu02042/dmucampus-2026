@@ -300,7 +300,8 @@ DMU.Engine=(()=>{
       this.resize();
     }
     resize(){
-      const w=innerWidth,h=innerHeight;
+      const scene=document.getElementById('scene');
+      const w=Math.max(1,scene.clientWidth),h=Math.max(1,scene.clientHeight);
       this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
       const ratio=Math.min(devicePixelRatio*this.quality,Math.sqrt((this.mobile?1700000:3900000)/(w*h)),this.quality*(this.mobile?1.38:1.45));
       this.renderer.setPixelRatio(ratio);

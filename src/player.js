@@ -2,7 +2,7 @@
 DMU.start=function(e){
   const {$,icon,setIcon}=UI;
   const {D,T,byId,locations,route,extra,clamp,mix,PI,TAU,min,max,sin,cos,abs,atan2,hypot,ground,canWalk,safePoint,eyeLevel,obstacleHeight}=DMU;
-  const body=document.body,root=$('world');
+  const body=document.body,root=$('world'),scene=$('scene');
   const fpsReduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   $('lessMotion').checked=fpsReduced;
   const brief=()=>$('lessMotion').checked;
@@ -25,7 +25,7 @@ DMU.start=function(e){
     if(link.search===location.search)location.reload();else location.href=link.href;
   };
   function cubeLook(){
-    const depth=innerHeight*.696*cubeScale;
+    const depth=scene.clientHeight*.696*cubeScale;
     $('cubeLens').style.perspective=depth+'px';
     $('cube').style.transform='translateZ('+depth+'px) rotateX('+cubePitch+'rad) rotateY('+cubeYaw+'rad)';
     if(pose&&at){
@@ -91,7 +91,7 @@ DMU.start=function(e){
       return {x:xx,y:eyeLevel(xx,zz),z:zz,yaw:atan2(tx-xx,zz-tz),p:-p,fov:innerWidth<640?77:66,dist:23};
     }
     const q=getPose(t.view);
-    const aspect=innerWidth/innerHeight;
+    const aspect=scene.clientWidth/scene.clientHeight;
     if(aspect<1.27){
       const portrait=clamp((1.27-aspect)/.80);
       const center=focus(q),k=1+portrait*(q.dist>600?.14:.6);
@@ -140,7 +140,7 @@ DMU.start=function(e){
     }
     if(isWalk){pose.yaw=angle(pose.yaw-dx*.004);pose.p=clamp(pose.p-dy*.0035,-1.23,1.27);dirty=true;return}
     if(pan){
-      const f=pose.dist*2*Math.tan(pose.fov*PI/360)/innerHeight;
+      const f=pose.dist*2*Math.tan(pose.fov*PI/360)/scene.clientHeight;
       pose.x+=(-dx*cos(pose.yaw)+dy*sin(pose.yaw))*f;
       pose.z+=(-dx*sin(pose.yaw)-dy*cos(pose.yaw))*f;
       guard(pose);dirty=true;
@@ -251,7 +251,7 @@ DMU.start=function(e){
   function jump(s,mode=isWalk,seconds=1.32,auto=false){
     if(!auto&&trail)endTour(false);
     release();
-    if(typeof s==='string')s=byId[s];
+    if(typeof s==='string')s=byId[s]||map.buildings.find(b=>b.id===s);
     if(!s)return;
     if(!s.walk||!s.view)s=map.tune(s);
     at=s;chosen=s.id;isWalk=mode&&!!e;lift=0;if(!isWalk)thirdPerson=false;
@@ -345,8 +345,8 @@ DMU.start=function(e){
     const visible=pinsOn&&!clean&&!isWalk&&!trail&&!transition&&e;
     const board=$('pinboard');
     board.hidden=!visible;if(!visible)return;
-    const w=innerWidth,h=innerHeight,cam=e.camera,boxes=[],small=w<780;
-    const top=small&&h>515?153:100;
+    const w=scene.clientWidth,h=scene.clientHeight,cam=e.camera,boxes=[],small=w<780;
+    const top=scene.offsetHeight<innerHeight-1?4:small&&h>515?153:100;
     const limit=at.id==='overview'?9:small?2:4;
     const candidates=[];
     for(const l of pins){
@@ -484,11 +484,42 @@ DMU.start=function(e){
   };
   $('pin').onclick=()=>{pinsOn=!pinsOn;setState('pin',pinsOn,pinsOn?'隐藏地标':'显示地标');dirty=true;if(isWalk)toast('地标在空中俯瞰时显示')};
   $('sun').onclick=()=>{dim=!dim;setState('sun',dim,dim?'切换到白天':'切换到傍晚');setIcon('sun',dim?'moon':'sun');dirty=true};
-  $('fullscreen').onclick=async()=>{
-    try{if(document.fullscreenElement)await document.exitFullscreen();else if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();else if(document.documentElement.webkitRequestFullscreen)document.documentElement.webkitRequestFullscreen();else toast('浏览器不支持网页全屏，请使用系统全屏')}
-    catch{toast('浏览器限制了全屏，请按 F11')}
+  const fullButton=$('fullscreen'),html=document.documentElement;
+  const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
+  let orientationRequested=false;
+  function syncFullscreen(){
+    const active=inFullscreen(),title=active?'退出全屏':'横屏全屏';
+    setIcon('fullscreen',active?'shrink':'expand');
+    fullButton.title=title+' F';
+    fullButton.setAttribute('aria-label',title);
+    fullButton.querySelector('span').textContent=title;
+    release();
+    requestAnimationFrame(fitScene);
+    const orientation=globalThis.screen?.orientation;
+    if(!active){
+      if(orientationRequested){try{orientation?.unlock?.()}catch{}}
+      orientationRequested=false;
+      return;
+    }
+    if((navigator.maxTouchPoints||coarse.matches)&&orientation?.lock){
+      orientationRequested=true;
+      try{Promise.resolve(orientation.lock('landscape')).catch(()=>{orientationRequested=false})}
+      catch{orientationRequested=false}
+    }
+    setTimeout(()=>{
+      if(inFullscreen()&&innerHeight>innerWidth)toast('请将设备横放，或在电脑上最大化浏览器',3600);
+    },900);
+  }
+  fullButton.onclick=async()=>{
+    try{
+      if(inFullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+      else await (html.requestFullscreen||html.webkitRequestFullscreen).call(html);
+    }catch{
+      toast(innerHeight>innerWidth?'浏览器未允许全屏，请横放设备或在独立窗口打开':'浏览器未允许全屏，可按 F11 或最大化窗口',3600);
+    }
   };
-  document.onfullscreenchange=()=>{setIcon('fullscreen',document.fullscreenElement?'shrink':'expand');$('fullscreen').title=document.fullscreenElement?'退出全屏 F':'全屏 F'};
+  document.addEventListener('fullscreenchange',syncFullscreen);
+  document.addEventListener('webkitfullscreenchange',syncFullscreen);
   function hide(v){
     clean=v;body.classList.toggle('clean',v);$('restore').hidden=!v;body.classList.remove('stillMouse');
     $('cross').hidden=!isWalk||clean||isTouch();dirty=true;
@@ -604,7 +635,8 @@ DMU.start=function(e){
   screen.addEventListener('wheel',ev=>{ev.preventDefault();zoom(Math.exp(clamp(ev.deltaY,-220,220)*.00128))},{passive:false});
   root.ondblclick=ev=>{
     if(!e||dragDist>9||isWalk||hadMulti||stickPointer!==null)return;
-    const v=new T.Vector3(ev.clientX/innerWidth*2-1,1-ev.clientY/innerHeight*2,.45).unproject(e.camera).sub(e.camera.position).normalize();
+    const bounds=scene.getBoundingClientRect();
+    const v=new T.Vector3((ev.clientX-bounds.x)/bounds.width*2-1,1-(ev.clientY-bounds.y)/bounds.height*2,.45).unproject(e.camera).sub(e.camera.position).normalize();
     if(v.y>=-.005)return;
     let x=pose.x,z=pose.z,ok=false;
     const maxDist=isWalk?60:2250;
@@ -681,7 +713,18 @@ DMU.start=function(e){
     release();lastNow=performance.now();dirty=true;
     if(ambient&&soundOn){if(document.hidden)ambient.ctx.suspend();else ambient.ctx.resume()}
   });
-  window.addEventListener('resize',()=>{e?.resize();if(!manualAt&&!trail&&!transition)pose=destination(at);if(panorama)cubeLook();dirty=true});
+  let lastSize='';
+  function fitScene(){
+    const size=scene.clientWidth+'x'+scene.clientHeight+'@'+devicePixelRatio;
+    if(size===lastSize||!scene.clientWidth||!scene.clientHeight)return;
+    lastSize=size;
+    e?.resize();
+    if(!manualAt&&!trail&&!transition&&!isWalk)pose=destination(at);
+    if(panorama)cubeLook();
+    dirty=true;
+  }
+  window.addEventListener('resize',fitScene);
+  if(globalThis.ResizeObserver)new ResizeObserver(fitScene).observe(scene);
   $('stops').addEventListener('wheel',ev=>{
     if(Math.abs(ev.deltaY)>Math.abs(ev.deltaX)){ev.preventDefault();$('stops').scrollLeft+=ev.deltaY}
   },{passive:false});
@@ -692,7 +735,7 @@ DMU.start=function(e){
     $('quality').disabled=true;
     $('compatMode').textContent='重新尝试三维漫游';
     const cards=document.querySelectorAll('.guidegrid article');
-    cards[0].querySelector('p').textContent='兼容模式使用预先渲染的校园俯瞰图。点击底部缩略图换景，用滚轮或双指缩放。';
+    cards[0].querySelector('p').textContent='兼容模式使用预先渲染的校园俯瞰图。在校园地图中选择地点，用滚轮或双指缩放。';
     cards[1].querySelector('h3').textContent='360° 环视';
     cards[1].querySelector('p').textContent='拖动环顾四周，可切换十个固定机位。自由步行需要支持 WebGL 2 的浏览器与图形设备。';
     toast('兼容模式已就绪，可点击 360° 环视',3800);

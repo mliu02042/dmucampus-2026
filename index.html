@@ -7,14 +7,16 @@
 <meta name="description" content="大连海事大学 2026 校园三维漫游。沿心海湖，走过东山与西山。">
 <title>海大漫游 2026 · 大连海事大学</title>
 <link rel="icon" href="assets/sail.svg" type="image/svg+xml">
-<link rel="stylesheet" href="src/style.css?v=b4e2411ac6">
+<link rel="stylesheet" href="src/style.css?v=984638f6e0">
 </head>
 <body class="boot">
 <div id="stage">
+ <div id="scene">
  <div id="still" hidden><div id="cubeLens" hidden><div id="cube"></div></div></div>
  <canvas id="world" tabindex="0" role="application" aria-label="三维校园，拖动环视，滚轮缩放，按 M 打开地图，按问号查看帮助"></canvas>
  <div id="veil" aria-hidden="true"></div>
  <div id="pinboard"></div>
+ </div>
  <header id="head" class="hud">
   <button id="home" class="brand" title="回到罗马柱广场" aria-label="大连海事大学，回到首页">
    <img src="assets/sail.svg" alt="">
@@ -30,7 +32,7 @@
    <button class="round glass" id="touchMode" aria-label="触屏操作" title="触屏操作" aria-pressed="false"><i data-ico="touch"></i></button>
    <button class="round glass" id="sound" aria-label="开启环境声" aria-pressed="false" title="开启环境声"><i data-ico="mute"></i></button>
    <button class="round glass" id="sun" aria-label="切换到傍晚" aria-pressed="false" title="切换到傍晚"><i data-ico="sun"></i></button>
-   <button class="round glass" id="fullscreen" title="全屏 F" aria-label="全屏"><i data-ico="expand"></i></button>
+   <button class="round glass" id="fullscreen" title="横屏全屏 F" aria-label="横屏全屏"><i data-ico="expand"></i><span>横屏全屏</span></button>
    <button class="round glass" id="help" title="漫游指南与资料来源" aria-label="漫游指南与资料来源"><i data-ico="help"></i></button>
   </div>
  </header>
@@ -152,13 +154,13 @@ setTimeout(retryCampus,30000);
 <script src="assets/textures.js?v=8028686f9a"></script>
 <script src="src/geo.js?v=84356006bc"></script>
 <script src="src/locations.js?v=2c5660ff6e"></script>
-<script src="src/render.js?v=a6c1503019"></script>
+<script src="src/render.js?v=0d085eecb0"></script>
 <script src="src/landscape.js?v=e50b879f6e"></script>
 <script src="src/buildings.js?v=35c0aa78c2"></script>
 <script src="src/details.js?v=05938e8a89"></script>
 <script src="src/map.js?v=6f3b163f2b"></script>
 <script src="src/student.js?v=7ddd2eaf71"></script>
-<script src="src/player.js?v=795c54e03c"></script>
+<script src="src/player.js?v=c6625f82a5"></script>
 <script src="src/app.js?v=d2d04e2d7c"></script>
 </body>
 </html>

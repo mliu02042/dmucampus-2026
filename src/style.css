@@ -12,7 +12,8 @@ button:disabled{cursor:default;opacity:.55}
 a{color:#087888;text-underline-offset:3px}
 i{display:inline-flex;align-items:center;justify-content:center;font-style:normal;line-height:1;flex-shrink:0}
 i svg{display:block;width:1.38em;height:1.38em}
-#stage{position:relative;background:#97aebe;isolation:isolate}
+#stage{position:relative;background:#97aebe;isolation:isolate;--campus-bg:url(../assets/poster.webp)}
+#scene{position:absolute;inset:0;isolation:isolate;overflow:hidden}
 #world,#veil,#still,#pinboard,#boot{position:absolute;inset:0;width:100%;height:100%}
 #world{display:block;outline:none;touch-action:none;cursor:grab}
 #world.pressed{cursor:grabbing}
@@ -127,7 +128,7 @@ body.walking #cross{display:block}
 #tourTrack{position:absolute;top:0;left:0;z-index:8;width:100%;height:3px;background:#10223470}
 #tourTrack>div{width:100%;height:100%;background:var(--teal);transform-origin:left;transform:scaleX(0)}
 #cross{position:absolute;left:50%;top:50%;width:5px;height:5px;border:1.5px solid white;box-shadow:0 0 2px #0009;border-radius:50%;pointer-events:none}
-#boot{z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(135deg,#072538da,#08253291),url(../assets/poster.webp) center/cover;transition:opacity .48s;pointer-events:none}
+#boot{z-index:50;display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(135deg,#072538da,#08253291),var(--campus-bg) center/cover;transition:opacity .48s;pointer-events:none}
 .load-mark{display:flex;gap:16px;align-items:center}
 .load-mark img{width:61px}
 .load-mark h2{letter-spacing:.11em;font:600 33px/1.22 "STKaiti","KaiTi",serif}
@@ -410,4 +411,125 @@ summary{cursor:pointer;font-weight:600}
  .touch #guide{display:none}
 }
 @media(max-height:360px){.touch #wayfinder{top:37%}.touch #recenter{display:none}}
+#fullscreen span{display:none}
+@media(min-width:950px) and (min-height:520px), (max-aspect-ratio:6/5){
+ #head .utilities #fullscreen{width:auto;display:inline-flex;border-radius:40px;padding:0 18px;gap:8px;color:#0a3343;background:#e7fffa;box-shadow:0 3px 14px #071d3442;font-weight:600}
+ #fullscreen span{display:inline;font-size:clamp(13px,1.5vmin,18px)}
+}
+/* Keep the campus upright and 16:9 inside portrait windows. Moving the HUD
+   outside the camera leaves the full width available to the projection. */
+@media(max-aspect-ratio:6/5){
+ #stage{--strip:calc(50% - 28.125vw);background:linear-gradient(160deg,#223f52,#102d40 49%,#0d273b)}
+ #stage:before{content:"";pointer-events:none;position:absolute;inset:-10%;background:linear-gradient(#0e344e66,#062239df),var(--campus-bg) center/cover;filter:blur(26px);opacity:.45;z-index:-1}
+ #scene{top:var(--strip);height:56.25vw;bottom:auto;box-shadow:0 0 0 1px #b6e0f126,0 10px 38px #04192a55}
+ #veil{background:none}
+ #head{top:calc(var(--strip) * .50);transform:translateY(-50%);gap:16px;display:grid;grid-template-columns:1fr auto;align-items:center}
+ .utilities{grid-column:2;grid-row:1}
+ .edition{display:none}
+ #modes{grid-column:1/-1;grid-row:2;justify-self:center}
+ #wayfinder,.touch #wayfinder{width:auto;right:50%;top:auto;translate:50% 50%;bottom:calc(var(--strip)*.51);align-items:center;gap:10px;flex-direction:row}
+ #north{margin:0}
+ #zoom{flex-direction:row}
+ #zoom button:first-child:after{width:1px;height:60%;right:0;bottom:auto}
+ .touch #lift,.touch #stick{bottom:max(34px,calc(var(--strip)*.5 - var(--pad)*.5))!important}
+ .touch #guide,#guide{bottom:calc(var(--strip) - 48px);font-size:13px;display:flex}
+ #guide #gesture{background:none;backdrop-filter:none;opacity:.97}
+ #toast{top:calc(var(--strip) + 10px)}
+ #boot{background-color:#0b2c42;background-size:cover,100% auto;background-repeat:no-repeat}
+ #boot .loadbar{margin:19px 0 10px}
+ .touch #modes button{min-height:clamp(40px,5.5vw,58px)}
+ #source{font-size:11px}
+ .touch #source{font-size:11px}
+}
+@media(max-aspect-ratio:6/5) and (max-width:540px){
+ #head{row-gap:clamp(13px,3vh,33px);column-gap:4px}
+ #head .utilities #fullscreen{gap:5px;padding:0 12px}
+ #head .brand>img{width:28px;height:32px}
+ .touch #wayfinder{bottom:calc(var(--strip)*.77);gap:16px}
+ .touch #stick,.touch #lift{bottom:max(32px,calc(var(--strip)*.36 - var(--pad)*.5))!important}
+ .touch #guide{bottom:calc(var(--strip) - 38px);font-size:12px}
+ #head #modes{justify-self:stretch}
+ #head #modes button{flex:1;padding:0 5px}
+ .touch #source{left:50%;transform:translateX(-50%)}
+ #stage .utilities #fullscreen span{font-size:13px}
+}
+@media(max-width:410px) and (max-aspect-ratio:6/5){
+ #stage .utilities #fullscreen{padding:0 12px;gap:5px}
+ #head .brand{gap:4px}
+ #head .brand strong{font-size:17px}
+ .nameplate small{font-size:5.5px}
+}
+@media(max-aspect-ratio:6/5) and (max-width:360px){#head .brand>img,#fullscreen i{display:none}#head .brand strong{font-size:16px}}
+@media(min-aspect-ratio:3/5) and (max-aspect-ratio:6/5){
+ .touch #guide,#guide{display:none}
+ .touch #wayfinder{bottom:calc(var(--strip)*.51);gap:5px}
+ .touch #lift,.touch #stick{bottom:max(30px,calc(var(--strip)*.5 - var(--pad)*.50))!important}
+ .touch{--pad:clamp(92px,16vmin,133px)}
+ .touch #head{row-gap:8px}
+ .touch #wayfinder #north{display:none}
+}
+@media(min-aspect-ratio:1/1) and (max-aspect-ratio:6/5){
+ #head{display:flex;justify-content:space-between;gap:6px}
+ #head .nameplate small,.brand>img,#head #modes i{display:none}
+ #head #modes{padding:3px}
+ #head #modes button{padding:0 9px}
+ .touch #stage{--pad:clamp(80px,12vmin,108px)}
+}
+/* Short, nearly square preview windows need controls that stay in reach. */
+@media(max-aspect-ratio:6/5) and (max-width:540px) and (max-height:735px){
+ .touch #stage{--pad:clamp(82px,23vw,103px)}
+ .touch #wayfinder{gap:6px}
+ .touch #guide{display:none}
+ .touch #wayfinder #north{display:none}
+ .touch #stick,.touch #lift{bottom:max(32px,calc(var(--strip)*.44 - var(--pad)*.5))!important}
+ .touch #wayfinder{bottom:max(64px,calc(var(--strip)*.44))}
+}
+@media(max-aspect-ratio:6/5) and (max-width:370px) and (max-height:735px){
+ .touch{--inset:12px;--key:40px}
+ .touch #wayfinder{right:47%}
+}
+@media(max-aspect-ratio:6/5) and (max-height:570px){
+ #wayfinder,.touch #wayfinder{bottom:max(53px,calc(var(--strip)*.55))}
+ .touch #stage{--pad:78px}
+ .touch #lift button{height:39px;gap:0;font-size:11px}
+ .touch #stick,.touch #lift{bottom:max(30px,calc(var(--strip)*.55 - 39px))!important}
+ .touch #guide,#guide{display:none}
+}
+@media(max-width:700px) and (min-aspect-ratio:1/1), (max-width:590px) and (max-height:515px) and (min-aspect-ratio:9/10){
+ #head,.touch #head{display:flex;justify-content:space-between;gap:4px}
+ #head #home>img{display:block;width:29px;height:32px}
+ #head .nameplate,#head #modes i{display:none}
+ #head #modes{padding:3px}
+ #head #modes button{font-size:clamp(12px,2vw,14px);padding:0 clamp(5px,1.35vw,10px)}
+ #head .utilities{gap:5px}
+ #head .utilities #fullscreen{padding:0 10px}
+ .touch #stage{--key:42px}
+}
+@media(max-width:510px) and (min-aspect-ratio:9/10){
+ #head #sun{display:none}
+ #head .utilities #fullscreen{display:flex;width:40px;height:40px;padding:0}
+ #head .utilities #fullscreen span{display:none}
+ #head .utilities #fullscreen i{display:inline-flex}
+ #head #modes button{font-size:12px;padding:0 5px}
+ #head{left:8px;right:8px}
+ .touch #head{--key:39px}
+}
+@media(max-width:445px) and (min-aspect-ratio:9/10){
+ #head #modes button{padding:0 4px}
+ #head #home>img{width:24px}
+ #head .utilities #fullscreen,#head .utilities #touchMode{width:36px;height:36px}
+ #head .utilities{gap:3px}
+}
+@media(max-width:380px) and (min-aspect-ratio:9/10){
+ #head #home{display:none}
+ #head .utilities #fullscreen{width:37px;height:37px}
+}
+@media(max-aspect-ratio:6/5) and (max-width:640px){
+ body:not(.touch) #guide{max-width:92vw;white-space:normal}
+ body:not(.touch) #gesture{line-height:1.6;white-space:normal}
+}
+@media(min-aspect-ratio:6/5) and (max-height:465px){
+ :root{--edge:max(14px,env(safe-area-inset-left),env(safe-area-inset-right))}
+ .touch #stage{--inset:max(21px,var(--edge))}
+}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
