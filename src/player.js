@@ -3,6 +3,7 @@ DMU.start=function(e){
   const {$,icon,setIcon}=UI;
   const {D,T,byId,locations,route,extra,clamp,mix,PI,TAU,min,max,sin,cos,abs,atan2,hypot,ground,canWalk,safePoint,eyeLevel,obstacleHeight}=DMU;
   const body=document.body,root=$('world'),scene=$('scene');
+  const inWeChat=/MicroMessenger/i.test(navigator.userAgent);
   const fpsReduced=matchMedia('(prefers-reduced-motion:reduce)').matches;
   $('lessMotion').checked=fpsReduced;
   const brief=()=>$('lessMotion').checked;
@@ -511,6 +512,12 @@ DMU.start=function(e){
     },900);
   }
   fullButton.onclick=async()=>{
+    if(inWeChat){
+      body.classList.add('wechat');
+      fitScene();
+      toast(innerHeight>innerWidth?'微信内已切换横向画面，请横握手机':'当前已是横向画面',2800);
+      return;
+    }
     try{
       if(inFullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
       else await (html.requestFullscreen||html.webkitRequestFullscreen).call(html);
@@ -569,6 +576,13 @@ DMU.start=function(e){
     idleTimer=setTimeout(()=>body.classList.add('stillMouse'),2500);
   }
   const screen=e?root:$('still'),stick=$('stick');
+  const rotatedWechat=()=>inWeChat&&innerHeight>innerWidth;
+  const touchPoint=ev=>rotatedWechat()?{x:ev.clientY,y:-ev.clientX}:{x:ev.clientX,y:ev.clientY};
+  function projectionPoint(ev){
+    const b=scene.getBoundingClientRect();
+    if(!rotatedWechat())return {x:(ev.clientX-b.x)/b.width,y:1-(ev.clientY-b.y)/b.height};
+    return {x:(ev.clientY-b.y)/b.height,y:1-(ev.clientX-b.x)/b.width};
+  }
   function enableTouch(on){
     touchEnabled=!!e&&on;
     body.classList.toggle('touch',touchEnabled);
@@ -591,7 +605,7 @@ DMU.start=function(e){
   screen.onpointerdown=ev=>{
     if(touches.size>=2||activeDialog())return;
     poke();stopMotion();screen.setPointerCapture(ev.pointerId);root.classList.add('pressed');screen.focus({preventScroll:true});
-    touches.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+    touches.set(ev.pointerId,touchPoint(ev));
     if(touches.size===1){dragDist=0;pointerBtn=ev.button;hadMulti=false}
     else{
       hadMulti=true;dragDist=99;
@@ -621,7 +635,7 @@ DMU.start=function(e){
   }
   screen.onpointermove=ev=>{
     const old=touches.get(ev.pointerId);if(!old)return;
-    const x=ev.clientX,y=ev.clientY;
+    const pt=touchPoint(ev),x=pt.x,y=pt.y;
     touches.set(ev.pointerId,{x,y});
     dragDist+=hypot(x-old.x,y-old.y);
     if(touches.size===2)doGesture();
@@ -635,8 +649,8 @@ DMU.start=function(e){
   screen.addEventListener('wheel',ev=>{ev.preventDefault();zoom(Math.exp(clamp(ev.deltaY,-220,220)*.00128))},{passive:false});
   root.ondblclick=ev=>{
     if(!e||dragDist>9||isWalk||hadMulti||stickPointer!==null)return;
-    const bounds=scene.getBoundingClientRect();
-    const v=new T.Vector3((ev.clientX-bounds.x)/bounds.width*2-1,1-(ev.clientY-bounds.y)/bounds.height*2,.45).unproject(e.camera).sub(e.camera.position).normalize();
+    const pt=projectionPoint(ev);
+    const v=new T.Vector3(pt.x*2-1,pt.y*2-1,.45).unproject(e.camera).sub(e.camera.position).normalize();
     if(v.y>=-.005)return;
     let x=pose.x,z=pose.z,ok=false;
     const maxDist=isWalk?60:2250;

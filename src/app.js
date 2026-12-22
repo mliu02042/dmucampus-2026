@@ -2,6 +2,8 @@
 (async function(){
   const {$}=UI;
   const wait=()=>new Promise(r=>requestAnimationFrame(r));
+  const inWeChat=/MicroMessenger/i.test(navigator.userAgent);
+  document.body.classList.toggle('wechat',inWeChat);
   const tell=(k,t)=>{$('loadLine').style.width=k+'%';$('loadtxt').textContent=t};
   let game=null,done=false,timer;
   function exit(){
@@ -19,7 +21,8 @@
   }
   timer=setTimeout(()=>fallback('Timeout'),location.protocol==='file:'?24000:60000);
   try{
-    if(new URL(location.href).searchParams.has('lite'))return fallback();
+    const query=new URL(location.href).searchParams;
+    if(query.has('lite')||(inWeChat&&!query.has('3d')))return fallback(inWeChat?'微信内置浏览器使用轻量兼容模式':'Compatibility mode');
     tell(14,'正在读取校园数据…');
     const gpu=window.THREE&&DMU.Engine.probe();
     if(!gpu){fallback('WebGL2 unavailable');return}
