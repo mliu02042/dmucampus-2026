@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#123a53">
+<meta name="description" content="大连海事大学 2026 校园三维漫游。沿心海湖，走过东山与西山。">
+<title>海大漫游 2026 · 大连海事大学</title>
+<link rel="icon" href="assets/sail.svg" type="image/svg+xml">
+<link rel="stylesheet" href="src/style.css?v=b4e2411ac6">
+</head>
+<body class="boot">
+<div id="stage">
+ <div id="still" hidden><div id="cubeLens" hidden><div id="cube"></div></div></div>
+ <canvas id="world" tabindex="0" role="application" aria-label="三维校园，拖动环视，滚轮缩放，按 M 打开地图，按问号查看帮助"></canvas>
+ <div id="veil" aria-hidden="true"></div>
+ <div id="pinboard"></div>
+ <header id="head" class="hud">
+  <button id="home" class="brand" title="回到罗马柱广场" aria-label="大连海事大学，回到首页">
+   <img src="assets/sail.svg" alt="">
+   <span class="nameplate"><strong>大连海事大学</strong><small>DALIAN MARITIME UNIVERSITY</small></span>
+   <span class="edition">校园漫游 <b>2026</b></span>
+  </button>
+  <nav id="modes" class="glass" aria-label="浏览模式">
+   <button id="fly" class="active" aria-pressed="true"><i data-ico="aerial"></i><span>空中俯瞰</span></button>
+   <button id="walk" aria-pressed="false"><i data-ico="walk"></i><span>步行漫游</span></button>
+   <button id="map"><i data-ico="map"></i><span>校园地图</span></button>
+  </nav>
+  <div class="utilities">
+   <button class="round glass" id="touchMode" aria-label="触屏操作" title="触屏操作" aria-pressed="false"><i data-ico="touch"></i></button>
+   <button class="round glass" id="sound" aria-label="开启环境声" aria-pressed="false" title="开启环境声"><i data-ico="mute"></i></button>
+   <button class="round glass" id="sun" aria-label="切换到傍晚" aria-pressed="false" title="切换到傍晚"><i data-ico="sun"></i></button>
+   <button class="round glass" id="fullscreen" title="全屏 F" aria-label="全屏"><i data-ico="expand"></i></button>
+   <button class="round glass" id="help" title="漫游指南与资料来源" aria-label="漫游指南与资料来源"><i data-ico="help"></i></button>
+  </div>
+ </header>
+ <div id="wayfinder" class="hud">
+  <button class="compass glass" id="north" title="朝向正北" aria-label="朝向正北">
+    <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true"><g id="needle">
+    <circle cx="32" cy="32" r="28.6" fill="none" stroke="white" stroke-dasharray="1 6.487" opacity=".49"/>
+    <text x="32" y="14.5" font-size="10" font-weight="700" text-anchor="middle" fill="white">N</text>
+    <path d="M32 17.5 39 35 32 31.4 25 35Z" fill="#ff7259"/>
+    <path d="M32 49 25 35 32 32 39 35Z" fill="#fff"/></g></svg>
+  </button>
+  <div id="zoom" class="glass">
+   <button id="plus" title="拉近" aria-label="拉近"><i data-ico="plus"></i></button>
+   <button id="minus" title="拉远" aria-label="拉远"><i data-ico="minus"></i></button>
+  </div>
+  <button class="round glass" id="pin" aria-pressed="false" title="显示地标" aria-label="显示地标"><i data-ico="pin"></i></button>
+  <button class="round glass" id="perspective" aria-pressed="false" title="跟随视角 V" aria-label="跟随视角"><i data-ico="person"></i></button>
+  <button class="round glass" id="recenter" title="回到当前地点 R" aria-label="回到当前地点"><i data-ico="target"></i></button>
+ </div>
+ <section id="identity" class="hud" aria-label="当前地点">
+  <div id="meta"><span id="region">西山</span><span class="rule"></span><span id="counter">01 / 10</span></div>
+  <h1 id="current" aria-live="polite">罗马柱广场</h1>
+  <p id="narration"></p>
+  <div class="actions">
+   <button id="tour" class="primary"><i data-ico="play"></i><span>自动导览</span></button>
+   <button id="album" class="glass"><i data-ico="image"></i><span>实景相册</span></button>
+   <button id="stop" class="glass" hidden><i data-ico="stop"></i><span>结束导览</span></button>
+  </div>
+ </section>
+ <aside id="minibox" class="hud" aria-label="校园位置">
+   <button id="mini" aria-label="打开校园地图" title="打开校园地图 M"><canvas width="480" height="280" id="miniCanvas"></canvas><i data-ico="mapOpen"></i></button>
+ </aside>
+ <div id="guide" class="hud"><span id="gesture"></span></div>
+ <nav id="dock" class="hud" aria-label="选择漫游地点">
+  <button id="prev" class="glass round" title="上一站" aria-label="上一站"><i data-ico="left"></i></button>
+  <div id="stops"></div>
+  <button id="next" class="glass round" title="下一站" aria-label="下一站"><i data-ico="right"></i></button>
+ </nav>
+ <div class="hud" id="source"><button id="about" title="画质、操作与模型说明">© OpenStreetMap contributors</button></div>
+ <button id="cinema" class="hud" title="隐藏界面 H" aria-label="隐藏界面"><i data-ico="hide"></i> 纯净画面</button>
+ <button id="restore" class="round glass" hidden aria-label="显示界面" title="显示界面 H"><i data-ico="show"></i></button>
+ <div id="tourTrack" hidden><div></div></div>
+ <div id="stick" class="hud" role="group" aria-label="移动摇杆，推到外圈加速">
+   <b></b><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="39" stroke-opacity=".4" stroke-dasharray="1 5"/><path d="m54 16 6-6 6 6m-12 88 6 6 6-6M16 54l-6 6 6 6m88-12 6 6-6 6"/></svg>
+ </div>
+ <div id="lift" class="hud glass" role="group" aria-label="镜头高度">
+   <button id="ascend" title="按住上升 E" aria-label="上升"><i data-ico="up"></i><span>上升</span></button>
+   <button id="descend" title="按住下降 Q" aria-label="下降"><i data-ico="down"></i><span>下降</span></button>
+ </div>
+ <div id="cross" hidden></div>
+ <div id="toast" role="status"></div>
+ <div id="boot" role="status"><div class="load-mark"><img src="assets/sail.svg" alt=""><div><h2>大连海事大学</h2><p>2026 · 校园漫游</p></div></div>
+ <div class="loadbar"><span id="loadLine"></span></div><div id="loadtxt">正在展开校园地图…</div>
+ <button id="retry" class="primary" style="pointer-events:auto;margin-top:20px" hidden onclick="location.reload()">重新加载</button></div>
+</div>
+<dialog id="atlas" aria-labelledby="mapTitle">
+ <div class="mapShell">
+  <section class="indexPane"><div class="dialogTitle"><h2 id="mapTitle">校园地图</h2><button class="close" aria-label="关闭地图"><i data-ico="close"></i></button></div>
+   <label class="query"><i data-ico="search"></i><input id="find" type="search" autocomplete="off" spellcheck="false" placeholder="搜索地标、教学楼或公寓" aria-label="搜索地标、教学楼或公寓"></label>
+   <div id="filter"><button class="chosen">推荐</button><button>教学</button><button>生活</button><button>运动</button></div>
+   <div id="results"></div>
+   <p id="atlasHelp">选择地点飞往现场，也可以直接点击地图。</p>
+  </section>
+  <div class="mapClip">
+    <canvas id="atlasCanvas" aria-label="校园地图，可拖动或双指缩放，点击地面前往"></canvas>
+    <div id="mapButtons"><button id="mapIn" aria-label="放大地图"><i data-ico="plus"></i></button><button id="mapOut" aria-label="缩小地图"><i data-ico="minus"></i></button><button id="mapReset" aria-label="显示全校"><i data-ico="fit"></i></button></div>
+    <div class="mapNorth"><span>N</span><i data-ico="north"></i></div>
+    <small class="attr">示意地图 · © OpenStreetMap contributors</small>
+  </div>
+ </div>
+</dialog>
+<dialog id="photos" aria-labelledby="photoTitle">
+ <div class="dialogTitle"><h2 id="photoTitle">海大实景</h2><button class="close" aria-label="关闭相册"><i data-ico="close"></i></button></div>
+ <div id="photoframe">
+   <img id="picture" alt="">
+   <button id="photoPrev" class="glass round" aria-label="上一张"><i data-ico="left"></i></button>
+   <button id="photoNext" class="glass round" aria-label="下一张"><i data-ico="right"></i></button>
+ </div>
+ <div id="phototext"><div><h3 id="photoName"></h3><p id="photoDesc"></p></div><button id="gotoScene" class="primary"><i data-ico="aerial"></i>返回模型</button></div>
+ <div id="photoStrip"></div>
+ <p class="credit">图片来源　<a href="https://www.dlmu.edu.cn/wzsy/xxgk/xxjj.htm" target="_blank" rel="noopener noreferrer">大连海事大学官网「学校简介」↗</a>　各图拍摄时间以原作者记录为准。</p>
+</dialog>
+<dialog id="manual" aria-labelledby="infoTitle">
+ <div class="dialogTitle"><h2 id="infoTitle">漫游指南</h2><button class="close" aria-label="关闭指南"><i data-ico="close"></i></button></div>
+ <div class="manualbody">
+   <div class="guidegrid">
+    <article><i data-ico="aerial"></i><h3>空中俯瞰</h3><p>拖动画面旋转，右键拖动平移，滚轮拉近或拉远。双击地面进入步行。</p></article>
+    <article><i data-ico="walk"></i><h3>步行漫游</h3><p>推左下摇杆移动，推到外圈加速。另一只手拖动画面看四周。点右侧人像键切换跟随视角。</p></article>
+    <article><i data-ico="map"></i><h3>校园地图</h3><p>搜索教学楼和公寓，或点选地图上的任何地点。切换视角会保留所选地点。</p></article>
+    <article><i data-ico="touch"></i><h3>触屏操作</h3><p>点右上角手指图标显示或隐藏摇杆。双指捏合缩放，双指同向上下划动或按住右下角按键升降。降到底后恢复贴地步行。</p></article>
+   </div>
+   <div class="shortcuts"><span><kbd>Q/E</kbd> 升降</span><span><kbd>V</kbd> 第一/第三人称</span><span><kbd>M</kbd> 地图</span><span><kbd>F</kbd> 全屏</span><span><kbd>H</kbd> 纯净画面</span><span><kbd>R</kbd> 复位</span><span><kbd>Esc</kbd> 退出</span></div>
+   <div class="preferences"><span>画质</span><select id="quality" aria-label="画质"><option value="auto">自动</option><option value="fast">流畅</option><option value="high">高清</option></select><label><input type="checkbox" id="lessMotion">减少镜头动画</label></div>
+   <button id="compatMode">切换至低配置兼容模式</button>
+   <details id="origin"><summary>2026 年模型与资料来源</summary>
+    <p>这是独立制作的校园外景漫游。校园建筑轮廓和道路来自 2026 年 12 月 21 日的 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap 贡献者</a>（ODbL 1.0），地形参考 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener noreferrer">AWS Terrain Tiles</a>。</p>
+    <p>校门、罗马柱广场、图书馆等参照<a href="https://www.dlmu.edu.cn/wzsy/xxgk/xxjj.htm" target="_blank" rel="noopener noreferrer">大连海事大学网站</a>公开影像手工建模。部分建筑高度、外立面与绿化为近似还原，英华五号公寓楼号为推定。仅供体验校园外景，未制作室内楼层，不能用作导航或工程依据。</p>
+    <p>天空及基础材质来自 <a href="https://polyhaven.com/" target="_blank" rel="noopener noreferrer">Poly Haven</a>（CC0）。渲染使用 Three.js（MIT）。<a href="assets/campus.js?v=323dad1bd7" download>下载地图数据</a>　<a href="SOURCES.md" download="海大漫游资料来源.md">完整说明</a></p>
+   </details>
+ </div>
+</dialog>
+<noscript>请在启用 JavaScript 的 Edge 或 Chrome 中打开此网页。</noscript>
+<script>
+// Provide a recovery action even if the app bundle itself is interrupted.
+function retryCampus(){
+ if(document.body.classList.contains('boot')){
+   document.getElementById('loadtxt').textContent='校园数据尚未载入，请检查网络或使用离线版';
+   document.getElementById('retry').hidden=false;
+ }
+}
+addEventListener('error',function(event){
+ if(event.target instanceof HTMLScriptElement||event.target instanceof HTMLLinkElement||event instanceof ErrorEvent)retryCampus();
+},true);
+setTimeout(retryCampus,30000);
+</script>
+<script src="src/ui-icons.js?v=054329715d"></script>
+<script src="vendor/three.min.js?v=170c6789f4"></script>
+<script src="assets/campus.js?v=323dad1bd7"></script>
+<script src="assets/textures.js?v=8028686f9a"></script>
+<script src="src/geo.js?v=84356006bc"></script>
+<script src="src/locations.js?v=2c5660ff6e"></script>
+<script src="src/render.js?v=a6c1503019"></script>
+<script src="src/landscape.js?v=e50b879f6e"></script>
+<script src="src/buildings.js?v=35c0aa78c2"></script>
+<script src="src/details.js?v=05938e8a89"></script>
+<script src="src/map.js?v=6f3b163f2b"></script>
+<script src="src/student.js?v=7ddd2eaf71"></script>
+<script src="src/player.js?v=795c54e03c"></script>
+<script src="src/app.js?v=d2d04e2d7c"></script>
+</body>
+</html>
+
