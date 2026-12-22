@@ -1,0 +1,16 @@
+{
+  "name": "海大漫游 2026",
+  "short_name": "海大漫游",
+  "start_url": "./?touch=1&walk=1",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#102d40",
+  "theme_color": "#123a53",
+  "icons": [
+    {
+      "src": "assets/sail.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

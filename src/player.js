@@ -9,6 +9,12 @@ DMU.start=function(e){
   const coarse=matchMedia('(any-pointer:coarse)');
   let touchEnabled=!!e&&(navigator.maxTouchPoints>0||coarse.matches||new URLSearchParams(location.search).has('touch'));
   const isTouch=()=>touchEnabled;
+  function syncPhoneOrientation(){
+    const portrait=touchEnabled&&innerHeight>innerWidth;
+    body.classList.toggle('portrait-device',portrait);
+    const hint=$('rotateHint');
+    if(hint)hint.hidden=!portrait;
+  }
   let forcedTouch=false,stickPointer=null,climbPointer=null,climb=0,sprinting=false,gesture=null;
   let pace=0,stepAmount=0,moveYaw=0,hadMulti=false;
   const angle=a=>Math.atan2(sin(a),cos(a));
@@ -724,6 +730,8 @@ DMU.start=function(e){
     dirty=true;
   }
   window.addEventListener('resize',fitScene);
+  window.addEventListener('resize',syncPhoneOrientation);
+  window.addEventListener('orientationchange',()=>setTimeout(syncPhoneOrientation,80));
   if(globalThis.ResizeObserver)new ResizeObserver(fitScene).observe(scene);
   $('stops').addEventListener('wheel',ev=>{
     if(Math.abs(ev.deltaY)>Math.abs(ev.deltaX)){ev.preventDefault();$('stops').scrollLeft+=ev.deltaY}
@@ -744,6 +752,8 @@ DMU.start=function(e){
     root.addEventListener('webglcontextrestored',()=>{e.shadow();dirty=true;toast('三维画面已恢复')});
   }
   enableTouch(touchEnabled);
+  $('rotateNow').onclick=()=>fullButton.click();
+  syncPhoneOrientation();
   const key=location.hash.slice(1);
   const first=byId[key]||map.buildings.find(b=>b.id===key)||byId.ring;
   jump(first,new URLSearchParams(location.search).has('walk'),0);promptGesture();paint(performance.now(),true);requestAnimationFrame(frame);
