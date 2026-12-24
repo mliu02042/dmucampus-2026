@@ -707,7 +707,7 @@ DMU.start=function(e){
   }
   stick.onpointerdown=ev=>{
     ev.preventDefault();
-    if(stickPointer!==null||!e)return;
+    if(stickPointer!==null)return;
     stopMotion();stickPointer=ev.pointerId;stick.setPointerCapture(ev.pointerId);joystick(ev);
   };
   stick.onpointermove=joystick;
