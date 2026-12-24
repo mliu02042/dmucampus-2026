@@ -8,7 +8,7 @@ DMU.start=function(e){
   $('lessMotion').checked=fpsReduced;
   const brief=()=>$('lessMotion').checked;
   const coarse=matchMedia('(any-pointer:coarse)');
-  let touchEnabled=!!e&&(navigator.maxTouchPoints>0||coarse.matches||new URLSearchParams(location.search).has('touch'));
+  let touchEnabled=navigator.maxTouchPoints>0||coarse.matches||new URLSearchParams(location.search).has('touch');
   const isTouch=()=>touchEnabled;
   let forcedTouch=false,stickPointer=null,climbPointer=null,climb=0,sprinting=false,gesture=null;
   let pace=0,stepAmount=0,moveYaw=0,hadMulti=false;
@@ -26,6 +26,11 @@ DMU.start=function(e){
     if(link.search===location.search)location.reload();else location.href=link.href;
   };
   function cubeLook(){
+    if(inWeChat){
+      const still=$('still');
+      still.style.backgroundPosition=(50-cubeYaw/TAU*100)+'% '+(50+cubePitch/PI*100)+'%';
+      return;
+    }
     const depth=scene.clientHeight*.696*cubeScale;
     $('cubeLens').style.perspective=depth+'px';
     $('cube').style.transform='translateZ('+depth+'px) rotateX('+cubePitch+'rad) rotateY('+cubeYaw+'rad)';
@@ -37,6 +42,13 @@ DMU.start=function(e){
   function showCube(key){
     $('cubeLens').hidden=!panorama;
     if(!panorama)return;
+    if(inWeChat){
+      $('cube').replaceChildren();
+      $('still').style.backgroundImage='url("'+asset('panorama-'+key)+'")';
+      $('still').style.backgroundSize='cover';
+      cubeLook();
+      return;
+    }
     if(cubeId!==key){
       cubeId=key;cubeYaw=0;cubePitch=key==='overview'?-.816:at.walk[4];cubeScale=1;
       const file=asset('panorama-'+key),cube=$('cube');
@@ -66,7 +78,8 @@ DMU.start=function(e){
     $('gesture').innerHTML=icon(isTouch()?'touch':isWalk?'walk':'mouse')+(isTouch()
       ?isWalk?'左手摇杆 · 右手环视 · 推到外圈加速':'摇杆平移 · 拖动旋转 · 双指缩放或升降'
       :isWalk?'W A S D 移动　拖动环视　Shift 加速　Q / E 升降　V 切换视角':'拖动旋转　右键平移　滚轮缩放　双击落地');
-    if(!e)$('gesture').innerHTML=icon('mouse')+(panorama?'拖动环视 360° · 滚轮缩放':'点击 360° 环视进入地面全景');
+    if(!e&&!isTouch())$('gesture').innerHTML=icon('mouse')+(panorama?'拖动环视 360° · 滚轮缩放':'点击 360° 环视进入地面全景');
+    if(!e&&isTouch())$('gesture').innerHTML=icon('touch')+(panorama?'摇杆环视 · 拖动画面 · 双指缩放':'摇杆平移 · 拖动旋转 · 双指缩放');
     $('guide').classList.remove('fade');clearTimeout(guideTimer);guideTimer=setTimeout(()=>$('guide').classList.add('fade'),6900);
   }
   function release(){
@@ -584,7 +597,7 @@ DMU.start=function(e){
     return {x:(ev.clientY-b.y)/b.height,y:1-(ev.clientX-b.x)/b.width};
   }
   function enableTouch(on){
-    touchEnabled=!!e&&on;
+    touchEnabled=!!on;
     body.classList.toggle('touch',touchEnabled);
     setState('touchMode',touchEnabled,touchEnabled?'收起摇杆':'显示触屏摇杆');
     $('cross').hidden=!isWalk||clean||thirdPerson||touchEnabled;
@@ -680,6 +693,17 @@ DMU.start=function(e){
     sprinting=d>r.width*(sprinting?.36:.41);
     stick.classList.toggle('run',sprinting);
     stick.firstElementChild.style.transform='translate('+(k*x)+'px,'+(k*z)+'px)';
+    if(!e){
+      if(panorama){
+        cubeYaw=angle(cubeYaw-x*.034);
+        cubePitch=clamp(cubePitch-z*.026,-1.47,1.47);
+        cubeLook();
+      }else{
+        stillYaw=clamp(stillYaw+x*2.6,-45,45);
+        stillPitch=clamp(stillPitch-z*2.1,-44,44);
+        updateStill();
+      }
+    }
   }
   stick.onpointerdown=ev=>{
     ev.preventDefault();

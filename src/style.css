@@ -358,6 +358,9 @@ summary{cursor:pointer;font-weight:600}
 #stick.run b{background:var(--teal);box-shadow:0 0 0 5px #85fff52b,0 3px 10px #03223b66}
 #stick.run{border-color:var(--teal)!important}
 .touch:not(.compat) #lift{display:grid;bottom:var(--foot);right:var(--inset);border-radius:32px;background:#102d42ad;overflow:hidden;box-shadow:0 2px 12px #04233730}
+body.compat.touch #stick{display:grid;place-items:center;position:absolute;left:var(--inset);bottom:var(--foot);width:var(--pad);height:var(--pad);border-radius:50%;border:1px solid #ffffffe0;background:radial-gradient(#0e374260 30%,#1026398f);box-shadow:inset 0 0 0 5px #0b21372f,0 2px 14px #06182f36;backdrop-filter:blur(5px);cursor:grab;z-index:9}
+body.compat.touch #lift{display:none}
+body.compat.touch #touchMode{display:inline-flex}
 #lift button{display:flex;flex-direction:column;gap:1px;width:clamp(62px,8vmin,83px);height:calc(var(--pad)*.47);font-size:clamp(12px,1.45vmin,17px);transform:none}
 #lift i{font-size:16px}
 #lift button+button{border-top:1px solid #ffffff4d}
