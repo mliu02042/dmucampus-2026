@@ -197,6 +197,17 @@ DMU.start=function(e){
   }
   function moveVertical(dir,dt,quick){
     if(!pose)return;
+    if(!e){
+      if(panorama){
+        cubePitch=clamp(cubePitch+dir*(quick?.22:.12)*dt*8,-1.47,1.47);
+        cubeLook();
+      }else{
+        stillPitch=clamp(stillPitch-dir*(quick?5.5:3.2)*dt,-44,44);
+        updateStill();
+      }
+      dirty=true;
+      return;
+    }
     if(isWalk){
       const floor=eyeLevel(pose.x,pose.z);
       const cap=max(0,min(72,DMU.ceiling(pose.x,pose.z,.62)-floor-.36));
@@ -715,13 +726,14 @@ DMU.start=function(e){
   for(const [btn,v] of [[$('ascend'),1],[$('descend'),-1]]){
     btn.onpointerdown=ev=>{
       ev.preventDefault();
-      if(climbPointer!==null||!e)return;
+        if(!e){moveVertical(v,.65,false);return}
+        if(climbPointer!==null)return;
       stopMotion();climbPointer=ev.pointerId;climb=v;
       btn.setPointerCapture(ev.pointerId);btn.classList.add('held');
       moveVertical(v,.065,false);
     };
     btn.onpointercancel=btn.onpointerup=btn.onlostpointercapture=ev=>{if(ev.pointerId===climbPointer)resetLift()};
-    btn.onclick=ev=>{if(ev.detail===0&&e){stopMotion();moveVertical(v,.25,false)}};
+      btn.onclick=ev=>{if(ev.detail===0){stopMotion();moveVertical(v,.25,false)}};
     btn.oncontextmenu=ev=>ev.preventDefault();
   }
   document.addEventListener('keydown',ev=>{
