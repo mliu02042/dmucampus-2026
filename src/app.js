@@ -39,6 +39,6 @@
     tell(100,'欢迎来到海大');await wait();await wait();
     window.campusEngine=e;
     exit();
-    if(!e.mobile&&window.DMU_SMALL&&!navigator.connection?.saveData)setTimeout(()=>e.enhance(),850);
+    if(window.DMU_SMALL&&!navigator.connection?.saveData)setTimeout(()=>e.enhance(),e.mobile?1350:850);
   }catch(err){console.error(err);fallback(err)}finally{clearTimeout(timer)}
 })();

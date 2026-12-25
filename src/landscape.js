@@ -75,9 +75,16 @@ DMU.terrain=function(e){
 DMU.forest=function(e){
   const {D,Batch,ground,cos,sin,turn,PI,rand,shade,hypot}=DMU;
   const chunks=new Map();
-  for(const [x,z,w,h,k,seed] of D.trees){
+  const courtyard=[];
+  for(let i=0;i<4;i++){
+    for(const [u,v,w,h] of [[13,3.42,5.6,7.6],[25,3.42,6.1,8.8],[14,16,6.2,8.3],[19,16,6.9,9.2]]){
+      courtyard.push([...turn(i*PI/2,u,v,-127,57),w,h,0,i*31+u]);
+    }
+  }
+  const trees=D.trees.filter(([x,z])=>hypot(x+127,z-57)>36&&!(x>370&&x<402&&z>-13&&z<24));
+  for(const [x,z,w,h,k,seed] of trees.concat(courtyard)){
     const [u,v]=turn(-DMU.library.ang,x-DMU.library.c[0],z-DMU.library.c[1]);
-    if(v<-49&&v>-101&&Math.abs(u)<47&&Math.abs(u)<35+w*.5)continue;
+    if(v<-49&&v>-107&&Math.abs(u)<56&&h!==8.4)continue;
     if(Math.abs(x+132)<8&&Math.abs(z-57)>43&&Math.abs(z-57)<91)continue;
     const id=[Math.floor(x/320),Math.floor(z/320)].join('_');
     if(!chunks.has(id))chunks.set(id,new Batch());

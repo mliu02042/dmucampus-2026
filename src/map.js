@@ -22,7 +22,10 @@ DMU.atlas=function(app){
       city.keys+=' 架空通道';
     }
     if(b.id===1450427822)city.keys+=' 英华五 英华5 宿舍';
-    if(b.id===219032081)city.keys+=' 远航楼一区 远航楼二区';
+    if(b.id===219032081){
+      city.keys+=' 远航楼一区 远航楼二区';
+      city.walk=[382,12,380,-39,.16];city.view=[417,51,51,381,15,-62,49];
+    }
     const direct={219032909:'main',1409995956:'library',219032056:'gym'}[b.id];
     if(direct)Object.assign(city,{view:byId[direct].view,walk:byId[direct].walk,desc:byId[direct].desc,photo:byId[direct].photo,area:byId[direct].area});
     return city;

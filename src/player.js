@@ -424,6 +424,11 @@ DMU.start=function(e){
     requestAnimationFrame(frame);
   }
   function paint(t,force=false){
+    if(e?.mobile){
+      if(dirty||force)e.lastAction=t;
+      const settle=$('quality').value==='auto'&&t-(e.lastAction??t)>480;
+      if(settle!==!!e.settled){e.settled=settle;e.resize();dirty=true}
+    }
     if(e?.textureChanged){dirty=true;e.textureChanged=false}
     if(e&&(force||dirty||(!brief()&&!e.low&&t-lastRender>150))){
       const c=e.camera;
@@ -788,6 +793,3 @@ DMU.start=function(e){
   jump(first,params.has('walk')||(inWeChat&&!params.has('fly')&&!key),0);promptGesture();paint(performance.now(),true);requestAnimationFrame(frame);
   DMU.runtime={get pose(){return pose},get selected(){return chosen},get walking(){return isWalk},get lift(){return lift},get touch(){return touchEnabled},get transitioning(){return !!transition},get thirdPerson(){return thirdPerson},get tour(){return trail},map,jump,zoom,paint};
 };
-
-
-

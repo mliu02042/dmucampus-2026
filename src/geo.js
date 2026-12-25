@@ -87,13 +87,15 @@ const DMU = (() => {
   const omitted=[161142107,161142108,161142400,1409995956,219032056];
   const library={c:[4.1,183.8],ang:.586};
   for(const b of D.buildings) {
+    if(b.id===1409995956){b.h=23.9;b.lv=4}
     b.y=ground(...b.xy);
     b.top=b.y+b.h;
     if(b.t!='garden'&&!omitted.includes(b.id))barrier(b.p,b.top+.6);
   }
   // Ring walls and overhead passages use exactly the arcs drawn by architecture().
   // The two library towers have separate footprints in buildings.js.
-  barrier(rect(...library.c,119.25,106.4,library.ang),32.63);
+  barrier(rect(...library.c,119.25,106.4,library.ang),6.2+22.21);
+  barrier(oval(...library.c,13.4,12.3,8,library.ang+PI/8),6.2+22.54);
   barrier(oval(167,-46,42,42),32);
   barrier(oval(158,-5,39,28),16.02);
   function obstacleHeight(x,z,padding=0){
@@ -137,6 +139,8 @@ const DMU = (() => {
       const [u,v]=turn(-library.ang,x-library.c[0],z-library.c[1]);
       if(abs(u)<21&&v>=-63&&v<-52)y=max(y,6.84-.13*clamp((-v-57.8)/.62,0,8));
     }
+    if(abs(x-163)<12.9&&z>25&&z<28.51)y=max(y,7.4-.15*clamp((z-25.41)/.43,0,7));
+    if(x>375&&x<392&&z>-46&&z<-39)y=max(y,11.19-.15*clamp((z+42.62+(x-383)*.056)/.37,0,7));
     return y+1.72;
   };
   function safePoint(x,z,preferRoad=false){

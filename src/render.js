@@ -98,6 +98,9 @@ DMU.Engine=(()=>{
       albedo*=samp.rgb*1.092;
       if(id<12.){
         vec3 pane=samp.rgb*(.84+.48*variation);
+        if(id==6.&&samp.a>.54&&samp.a<.62)albedo=samp.rgb;
+        float curtain=step(.63,variation)*step(q.x,.15+.47*hash21(cell+2.1));
+        pane=mix(pane,vec3(.69,.66,.59)*(.71+.16*sin(q.x*85.)),curtain*.54);
         albedo=mix(albedo,pane,glass);
         spec=glass;
         if(variation>.685)extra+=dusk*glass*vec3(1.,.79,.48)*(.35+variation*.4);
@@ -186,6 +189,26 @@ DMU.Engine=(()=>{
         float trim=min(abs(edge-4.9),abs(edge-21.4));
         c=mix(vec3(.69,.677,.638),vec3(.43,.457,.46),1.-smoothstep(.10,.19,trim));
         c*=(.908+.096*hash21(floor(f))+.07*noise2(p*13.))*(1.-joint*.21);
+      }
+    }
+    vec2 court=world.xz-vec2(-127.,57.);
+    float radius=length(court),lane=min(abs(court.x),abs(court.y));
+    bool apron=court.x>46.&&court.x<100.&&abs(court.y)<30.;
+    bool yuan=world.x>343.&&world.x<423.&&world.z> -46.&&world.z< -5.;
+    if(radius<54.||apron||yuan){
+      if(radius<34.6&&lane>4.6&&max(abs(court.x),abs(court.y))>8.5){
+        c=vec3(.37,.49,.23)*(.68+.41*dt+.16*noise2(court*.66));
+      }else{
+        vec2 p=yuan?world.xz:court;
+        vec2 f=p*(apron?vec2(3.,1.5):yuan?vec2(.7):vec2(1.6));
+        vec2 gap=abs(fract(f)-.5);
+        float seams=smoothstep(.466,.5,max(gap.x,gap.y))*(1.-smoothstep(20.,80.,dist));
+        c=(apron?vec3(.755,.655,.607):vec3(.721,.698,.673))*(.88+.095*hash21(floor(f))+.09*dt-seams*.36);
+        float border=min(abs(radius-35.),abs(radius-48.4));
+        if(apron)border=min(abs(abs(court.x-82.)-abs(court.y)),abs(abs(court.y)-23.));
+        if(yuan)border=min(abs(mod(p.x,5.6)-2.8),abs(mod(p.y,5.6)-2.8))*5.;
+        float width=apron?.48:.18;
+        c=mix(c,apron?vec3(.44,.219,.19):vec3(.34,.28,.257),1.-smoothstep(width-.05,width+.04,border));
       }
     }
     vec2 west=world.xz-vec2(-315.,24.),east=world.xz-vec2(16.,-229.);
@@ -295,7 +318,7 @@ DMU.Engine=(()=>{
       this.dynamic=[];
       this.casters=[];this.extras=[];
       this.duskTarget=0;this.time=0;this.mirrorUpdate=-1;this.useReflections=!this.low;
-      this.quality=this.mobile?.79:this.low?.74:1.05;
+      this.quality=this.mobile?.89:this.low?.74:1.05;
       this.hasWater=false;this.frustum=new T.Frustum();this.mvp=new T.Matrix4();
       this.reflectionZones=[[-85,2,-95,126],[87,2,33,59],[178,2,133,89],[280,2,210,95],[423,2,232,97],[571,2,180,128],[664,2,43,92],[506,2,-224,165],[-263,2,-294,106]].map(([x,y,z,r])=>new T.Sphere(new T.Vector3(x,y,z),r));
       this.resize();
@@ -304,7 +327,9 @@ DMU.Engine=(()=>{
       const scene=document.getElementById('scene');
       const w=Math.max(1,scene.clientWidth),h=Math.max(1,scene.clientHeight);
       this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
-      const ratio=Math.min(devicePixelRatio*this.quality,Math.sqrt((this.mobile?460000:3900000)/(w*h)),this.quality*(this.mobile?1.38:1.45));
+      const detail=this.settled||this.quality>1.3;
+      const q=this.settled?1.5:this.quality;
+      const ratio=Math.min(devicePixelRatio*q,Math.sqrt((this.mobile?(detail?2600000:720000):5600000)/(w*h)),q*1.45);
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w,h,false);
       this.mirrorUpdate=-1;
@@ -354,6 +379,8 @@ DMU.Engine=(()=>{
       this.samples=this.total=0;
       if(mean>39&&this.quality>.55){
         this.quality=Math.max(.54,this.quality-.12);this.resize();
+      }else if(mean<23&&this.quality<.89){
+        this.quality=Math.min(.89,this.quality+.06);this.resize();
       }
     }
     async enhance(){
@@ -371,7 +398,7 @@ DMU.Engine=(()=>{
     add(g,type='solid',cast=true,dist=0){
       if(!g||(!g.isBufferGeometry&&!g.v.length))return;
       const mesh=new T.Mesh(g.isBufferGeometry?g:g.geom(),this.m[type]);
-      if(this.mobile&&dist)dist*=.52;
+      if(this.mobile&&dist)dist*=.69;
       mesh.userData={type,cast,dist};
       if(dist)this.extras.push(mesh);
       if(cast)this.casters.push(mesh);
@@ -393,7 +420,7 @@ DMU.Engine=(()=>{
       for(const [o,v,m]of state){o.visible=v;o.material=m}
     }
     render(now,force=false){
-      this.adapt(now);
+      if(!this.settled)this.adapt(now);
       const cam=this.camera;
       cam.updateMatrixWorld();
       for(const m of this.extras){

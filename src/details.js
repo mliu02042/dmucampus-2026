@@ -179,23 +179,29 @@ DMU.details=function(e){
   function squares(){
     const b=new Batch(),y=8.2;
     for(let i=0;i<4;i++){
-      const a=i*PI/2+.025;
-      const p=arc(-127,57,34.56,34.56,.125+a,1.445+a,15);
-      p.push(turn(a,4,4,-127,57));p.push(p[0]);
-      for(let j=1;j<p.length;j++){
-        const aa=p[j-1],q=p[j],L=len(aa,q);
-        b.strip(aa,q,y,.52,.21,'#a39887');
-        b.strip(aa,q,y+.19,.63,.145,ivory);
-        const loc=frame(...along(aa,q,.5),bearing(aa,q));
-        for(let l=0;l<L;l+=.62){
-          const [x,z]=loc(l-L*.5,.97);
-          b.cyl(x,z,y,.42,.48,pick(['#6c802d','#668636','#91a336']),6,.5);
-          if(l%3<1)b.cyl(x,z,y+.45,.28,.21,pick(['#df5a51','#ea6b50','#e5bd52']),6,.32);
-        }
+      const a=i*PI/2,F=frame(-127,57,a);
+      const rim=arc(-127,57,34.62,34.62,a,a+PI/2,36);
+      for(let j=1;j<rim.length;j++)b.strip(rim[j-1],rim[j],y,.23,.084,'#b8a69a');
+      // Cross paths, alternate square and circular paved islands, branching hedges.
+      const pad=i%2?oval(...F(16.5,16),5.45):rect(...F(16.5,16),10.4,9.4,a);
+      b.flat(pad,y+.047,'#c7bcb2',17);
+      for(const [u,v] of [[13,3.42],[25,3.42],[14,16],[19,16]]){
+        const p=F(u,v),s=v===16?1.04:.78;
+        const edge=i%2?oval(...p,s,s,8,a):rect(...p,s*2,s*2,a);
+        b.polygon(edge,y+.037,y+.19,'#907c6d',14,'#5b4d39');
+        for(let j=0;j<edge.length;j++)b.strip(edge[j],edge[(j+1)%edge.length],y+.19,.19,.12,'#cdbfaf');
+        b.cyl(...p,y+.21,.15,2.5,'#59493b',7,.094);
+        barrier(oval(...p,.21),y+2.71);
       }
-      for(let s of [1,2]){
-        const pt=turn(a,s*9,37,-127,57);
-        bench(...pt,a);
+      for(let k=0;k<29;k++){
+        const u=8.5+k*.571;
+        if(u>11.96&&u<20.72)continue;
+        b.box(...F(u,u),y+.011,.57,.036,1.78,k%3?'#cfc3b1':'#c1b5a4',a+PI/4);
+      }
+      for(const [u,v,uu,vv] of [[10,8,20,8],[20,8,29,6],[20,8,27,13],[8,10,8,20],[8,20,6,29],[8,20,13,27]]){
+        const p=F(u,v),q=F(uu,vv);
+        b.strip(p,q,y+.06,1.03,.63,'#365423');
+        for(let k=0;k<13;k++)b.cyl(...along(p,q,k/12),y+.56,.59,.26+rand()*.13,pick(['#627f37','#54712e','#527334']),7,.52);
       }
     }
     for(let side of [-1,1]){
@@ -216,7 +222,7 @@ DMU.details=function(e){
       }
     }
     // Narrow expansion joints in the stone paving.
-    for(const r of [43.3,48.4,51.1,68.7,76.6]){
+    for(const r of [43.3,51.1]){
       const pp=arc(-127,57,r,r*1.005,-.505,.505,52);
       for(let k=1;k<pp.length;k++)b.strip(pp[k-1],pp[k],y+.014,.15,.025,'#916955');
     }
@@ -284,7 +290,7 @@ DMU.details=function(e){
         const q=loc((48.5+j*1.03)*side,0);
         b.box(...q,y-.8,1.1,1.24+j*.425,w,'#b5b3aa',ang);
         for(let t=0;t<7;t++){
-          const color=x<0?['#4087ac','#2c6893','#5397bb','#b3ccd4'][round((j+t)*.38)%4]:['#bc5136','#be6e43','#b34d37','#869db2'][j%4];
+          const color=x<0?['#287abe','#3383b8','#f1ba39','#49a248','#f1ba39','#3383b8','#287abe'][t]:['#bc5136','#be6e43','#b34d37','#869db2'][j%4];
           b.box(...loc((48.5+j*1.03)*side,(t-3)*w/7),y+.43+j*.425,.68,.39,w/7-1.57,color,ang);
         }
       }
@@ -295,7 +301,8 @@ DMU.details=function(e){
           b.pole(XZ(u,y+10.24),XZ(q,y+12.48),.145,silver);
           b.pole(XZ(u,y+7.34),XZ(q,y+12.48),.115,silver);
         }
-        for(let j=0;j<13;j++)b.box(...loc(side*(44+j*1.38),0),y+12.53-j*.15,1.41,.17,89,ivory,ang);
+        for(let j=0;j<13;j++)b.box(...loc(side*(44+j*1.38),0),y+12.53-j*.15,1.41,.17,89,j%3?'#3d88b7':'#2f6c9e',ang);
+          DMU.passage(rect(...loc(side*52.3,0),17.9,89,ang),y+10.7,y+12.7);
       }
       barrier(rect(...loc(side*53,0),10,93,ang),y+5.1);
     }
