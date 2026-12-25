@@ -26,11 +26,6 @@ DMU.start=function(e){
     if(link.search===location.search)location.reload();else location.href=link.href;
   };
   function cubeLook(){
-    if(inWeChat){
-      const still=$('still');
-      still.style.backgroundPosition=(50-cubeYaw/TAU*100)+'% '+(50+cubePitch/PI*100)+'%';
-      return;
-    }
     const depth=scene.clientHeight*.696*cubeScale;
     $('cubeLens').style.perspective=depth+'px';
     $('cube').style.transform='translateZ('+depth+'px) rotateX('+cubePitch+'rad) rotateY('+cubeYaw+'rad)';
@@ -42,13 +37,6 @@ DMU.start=function(e){
   function showCube(key){
     $('cubeLens').hidden=!panorama;
     if(!panorama)return;
-    if(inWeChat){
-      $('cube').replaceChildren();
-      $('still').style.backgroundImage='url("'+asset('panorama-'+key)+'")';
-      $('still').style.backgroundSize='cover';
-      cubeLook();
-      return;
-    }
     if(cubeId!==key){
       cubeId=key;cubeYaw=0;cubePitch=key==='overview'?-.816:at.walk[4];cubeScale=1;
       const file=asset('panorama-'+key),cube=$('cube');
@@ -177,9 +165,11 @@ DMU.start=function(e){
       // through thin building walls when Shift is held or when a frame stalls.
       const steps=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.42));
       const sx=dx/steps,sz=dz/steps;
+      const flying=lift>0;
+      const clear=(x,z)=>flying?DMU.openAir(x,z,pose.y):canWalk(x,z);
       for(let i=0;i<steps;i++){
-        if(canWalk(pose.x+sx,pose.z,.62,lift))pose.x+=sx;
-        if(canWalk(pose.x,pose.z+sz,.62,lift))pose.z+=sz;
+        if(clear(pose.x+sx,pose.z))pose.x+=sx;
+        if(clear(pose.x,pose.z+sz))pose.z+=sz;
       }
       const amount=hypot(pose.x-oldX,pose.z-oldZ);
       if(amount>.001){
@@ -188,10 +178,11 @@ DMU.start=function(e){
         moveYaw=atan2(pose.x-oldX,oldZ-pose.z);
         pace=quick?1:.65;
       }else if(performance.now()-stuck>3600){
-        toast(lift>.05?'前方有遮挡，试试下降或转向':'前方有障碍，请转向',1400);
+        toast(lift>.05?'前方有遮挡，试试升高或转向':'前方有障碍，请转向',1400);
         stuck=performance.now();
       }
-      pose.y=eyeLevel(pose.x,pose.z)+lift;
+      if(flying)lift=max(0,pose.y-eyeLevel(pose.x,pose.z));
+      else pose.y=eyeLevel(pose.x,pose.z);
     }else{pose.x+=dx;pose.z+=dz;guard(pose)}
     dirty=true;
   }
@@ -210,9 +201,10 @@ DMU.start=function(e){
     }
     if(isWalk){
       const floor=eyeLevel(pose.x,pose.z);
-      const cap=max(0,min(72,DMU.ceiling(pose.x,pose.z,.62)-floor-.36));
-      lift=clamp(lift+dir*(quick?14:6.4)*dt,0,cap);
-      if(lift<.008)lift=0;
+      const {low,high}=DMU.flightBounds(pose.x,pose.z,pose.y);
+      const speed=quick?28:lift>12?16:7.5;
+      const next=clamp(pose.y+dir*speed*dt,low,min(320,high));
+      lift=max(0,next-floor);
       pose.y=floor+lift;
     }else{
       const v=clamp(pose.dist*.41,14,170)*(quick?1.8:1);
@@ -243,7 +235,7 @@ DMU.start=function(e){
   const tiles=[];
   for(const pt of locations){
     const el=document.createElement('button');el.className='tile';
-    const img=document.createElement('img');img.src=asset('thumb-'+pt.id);img.alt='';
+    const img=document.createElement('img');img.alt='';
     const tx=document.createElement('span');tx.textContent=pt.name;
     const i=document.createElement('i');i.className='here';i.innerHTML=icon('pin');
     el.append(img,tx,i);el.onclick=()=>jump(pt);$('stops').append(el);tiles.push(el);
@@ -294,7 +286,7 @@ DMU.start=function(e){
   function mode(walk){
     if(!e){panorama=walk;jump(at,false,0);promptGesture();return}
     if(walk===isWalk&&!trail){
-      if(walk){stopMotion();lift=0;pose.y=eyeLevel(pose.x,pose.z);pose.p=0;pose.fov=innerWidth<640?77:66;dirty=true}
+      if(walk){stopMotion();pose.y=DMU.flightBounds(pose.x,pose.z,pose.y).low;lift=pose.y-eyeLevel(pose.x,pose.z);pose.p=0;pose.fov=innerWidth<640?77:66;dirty=true}
       else jump('overview',false,.95);
       return;
     }
@@ -423,12 +415,16 @@ DMU.start=function(e){
         if(dy)moveVertical(dy,dt,input.has('ShiftLeft')||input.has('ShiftRight'));
         const night=e.u.dusk.value;
         if(Math.abs(night-Number(dim))>.0001){e.u.dusk.value=brief()?Number(dim):clamp(night+dt*(dim?1:-1)*.94);dirty=true}
+      }else{
+        if(aim.x||aim.z)aimCamera(-aim.x*dt*350,-aim.z*dt*300);
+        if(climb)moveVertical(climb,dt,false);
       }
       paint(time);
     }
     requestAnimationFrame(frame);
   }
   function paint(t,force=false){
+    if(e?.textureChanged){dirty=true;e.textureChanged=false}
     if(e&&(force||dirty||(!brief()&&!e.low&&t-lastRender>150))){
       const c=e.camera;
       c.near=isWalk?.115:clamp(pose.dist*.00125,.176,1.05);
@@ -443,7 +439,7 @@ DMU.start=function(e){
         const base=pose.y-.18;
         for(let d=.15;d<=reach;d+=.15){
           const x=pose.x-sin(pose.yaw)*d,z=pose.z+cos(pose.yaw)*d,y=base+d*Math.tan(pitch);
-          if(obstacleHeight(x,z,.3)||y<ground(x,z)+.4||y>DMU.ceiling(x,z,.3)-.24)break;
+          if(DMU.cameraBlocked(x,z,y))break;
           back=d;cx=x;cz=z;cy=y;
         }
         avatar.visible=back>.77&&lift<1;
@@ -463,7 +459,7 @@ DMU.start=function(e){
     }
     if(dirty||force){
       $('needle').style.transform='rotate('+(-pose.yaw)+'rad)';
-      if($('minibox').offsetWidth&&(t-lastMini>90||force)){map.mini();lastMini=t}
+
       updateLabels();dirty=false;
     }
   }
@@ -510,6 +506,10 @@ DMU.start=function(e){
   $('pin').onclick=()=>{pinsOn=!pinsOn;setState('pin',pinsOn,pinsOn?'隐藏地标':'显示地标');dirty=true;if(isWalk)toast('地标在空中俯瞰时显示')};
   $('sun').onclick=()=>{dim=!dim;setState('sun',dim,dim?'切换到白天':'切换到傍晚');setIcon('sun',dim?'moon':'sun');dirty=true};
   const fullButton=$('fullscreen'),html=document.documentElement;
+  if(inWeChat){
+    fullButton.title='隐藏界面';fullButton.setAttribute('aria-label','隐藏界面');
+    fullButton.querySelector('span').textContent='纯净画面';setIcon('fullscreen','hide');
+  }
   const inFullscreen=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
   let orientationRequested=false;
   function syncFullscreen(){
@@ -536,12 +536,7 @@ DMU.start=function(e){
     },900);
   }
   fullButton.onclick=async()=>{
-    if(inWeChat){
-      body.classList.add('wechat');
-      fitScene();
-      toast(innerHeight>innerWidth?'微信内已切换横向画面，请横握手机':'当前已是横向画面',2800);
-      return;
-    }
+    if(inWeChat){release();hide(true);return}
     try{
       if(inFullscreen())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
       else await (html.requestFullscreen||html.webkitRequestFullscreen).call(html);
@@ -554,12 +549,12 @@ DMU.start=function(e){
   function hide(v){
     clean=v;body.classList.toggle('clean',v);$('restore').hidden=!v;body.classList.remove('stillMouse');
     $('cross').hidden=!isWalk||clean||isTouch();dirty=true;
-    if(v){toast('按 H 或点击右上角恢复界面',1750);poke()}
+    if(v){if(!inWeChat)toast('按 H 或点击右上角恢复界面',1750);poke()}
   }
   $('cinema').onclick=()=>hide(true);$('restore').onclick=()=>hide(false);
   $('quality').onchange=()=>{
     if(!e)return;
-    const q=$('quality').value;e.useReflections=q==='high'||(q==='auto'&&!e.low);e.quality=q==='fast'?min(defaults,.72):q==='high'?1.46:defaults;e.resize();dirty=true;
+    const q=$('quality').value;e.useReflections=q==='high'||(q==='auto'&&!e.low);e.samples=e.total=0;e.quality=q==='fast'?min(defaults,.65):q==='high'?1.46:defaults;if(q==='high')e.enhance();e.resize();dirty=true;
   };
   $('lessMotion').onchange=()=>{if(brief()&&transition){pose=transition.to;transition=null}dirty=true};
   async function ambientToggle(){
@@ -605,7 +600,7 @@ DMU.start=function(e){
   function projectionPoint(ev){
     const b=scene.getBoundingClientRect();
     if(!rotatedWechat())return {x:(ev.clientX-b.x)/b.width,y:1-(ev.clientY-b.y)/b.height};
-    return {x:(ev.clientY-b.y)/b.height,y:1-(ev.clientX-b.x)/b.width};
+    return {x:(ev.clientY-b.y)/b.height,y:(ev.clientX-b.x)/b.width};
   }
   function enableTouch(on){
     touchEnabled=!!on;
@@ -697,24 +692,14 @@ DMU.start=function(e){
   }
   function joystick(ev){
     if(stickPointer!==ev.pointerId)return;
-    const r=stick.getBoundingClientRect(),x=ev.clientX-r.x-r.width*.5,z=ev.clientY-r.y-r.height*.5;
+    const r=stick.getBoundingClientRect(),dx=ev.clientX-r.left-r.width*.5,dy=ev.clientY-r.top-r.height*.5;
+    const rotated=rotatedWechat(),x=rotated?dy:dx,z=rotated?-dx:dy;
     const radius=r.width*.31,d=hypot(x,z),ratio=clamp(d/radius),speed=clamp((ratio-.1)/.86);
     const s=speed/max(d,.01),k=radius*ratio/max(d,.01);
     aim={x:x*s,z:z*s};
     sprinting=d>r.width*(sprinting?.36:.41);
     stick.classList.toggle('run',sprinting);
     stick.firstElementChild.style.transform='translate('+(k*x)+'px,'+(k*z)+'px)';
-    if(!e){
-      if(panorama){
-        cubeYaw=angle(cubeYaw-x*.034);
-        cubePitch=clamp(cubePitch-z*.026,-1.47,1.47);
-        cubeLook();
-      }else{
-        stillYaw=clamp(stillYaw+x*2.6,-45,45);
-        stillPitch=clamp(stillPitch-z*2.1,-44,44);
-        updateStill();
-      }
-    }
   }
   stick.onpointerdown=ev=>{
     ev.preventDefault();
@@ -726,8 +711,7 @@ DMU.start=function(e){
   for(const [btn,v] of [[$('ascend'),1],[$('descend'),-1]]){
     btn.onpointerdown=ev=>{
       ev.preventDefault();
-        if(!e){moveVertical(v,.65,false);return}
-        if(climbPointer!==null)return;
+      if(climbPointer!==null)return;
       stopMotion();climbPointer=ev.pointerId;climb=v;
       btn.setPointerCapture(ev.pointerId);btn.classList.add('held');
       moveVertical(v,.065,false);
@@ -763,17 +747,17 @@ DMU.start=function(e){
     release();lastNow=performance.now();dirty=true;
     if(ambient&&soundOn){if(document.hidden)ambient.ctx.suspend();else ambient.ctx.resume()}
   });
-  let lastSize='';
+  let lastSize=scene.clientWidth+'x'+scene.clientHeight+'@'+devicePixelRatio;
   function fitScene(){
     const size=scene.clientWidth+'x'+scene.clientHeight+'@'+devicePixelRatio;
     if(size===lastSize||!scene.clientWidth||!scene.clientHeight)return;
     lastSize=size;
     e?.resize();
-    if(!manualAt&&!trail&&!transition&&!isWalk)pose=destination(at);
+    if(!manualAt&&!trail&&!transition&&!isWalk&&!panorama)pose=destination(at);
     if(panorama)cubeLook();
     dirty=true;
   }
-  window.addEventListener('resize',fitScene);
+  window.addEventListener('resize',()=>{release();fitScene()});
   if(globalThis.ResizeObserver)new ResizeObserver(fitScene).observe(scene);
   $('stops').addEventListener('wheel',ev=>{
     if(Math.abs(ev.deltaY)>Math.abs(ev.deltaX)){ev.preventDefault();$('stops').scrollLeft+=ev.deltaY}
@@ -788,7 +772,11 @@ DMU.start=function(e){
     cards[0].querySelector('p').textContent='兼容模式使用预先渲染的校园俯瞰图。在校园地图中选择地点，用滚轮或双指缩放。';
     cards[1].querySelector('h3').textContent='360° 环视';
     cards[1].querySelector('p').textContent='拖动环顾四周，可切换十个固定机位。自由步行需要支持 WebGL 2 的浏览器与图形设备。';
-    toast('兼容模式已就绪，可点击 360° 环视',3800);
+    for(const [id,label] of [['ascend','抬头'],['descend','低头']]){
+      $(id).querySelector('span').textContent=label;
+      $(id).setAttribute('aria-label',label);$(id).title=label;
+    }
+    toast('全景模式 · 当前仅支持环视和缩放',2600);
   }else{
     root.addEventListener('webglcontextlost',ev=>{ev.preventDefault();toast('图形设备已暂停，正在等待恢复…',10000)});
     root.addEventListener('webglcontextrestored',()=>{e.shadow();dirty=true;toast('三维画面已恢复')});
@@ -796,7 +784,8 @@ DMU.start=function(e){
   enableTouch(touchEnabled);
   const key=location.hash.slice(1);
   const first=byId[key]||map.buildings.find(b=>b.id===key)||byId.ring;
-  jump(first,new URLSearchParams(location.search).has('walk'),0);promptGesture();paint(performance.now(),true);requestAnimationFrame(frame);
+  const params=new URLSearchParams(location.search);
+  jump(first,params.has('walk')||(inWeChat&&!params.has('fly')&&!key),0);promptGesture();paint(performance.now(),true);requestAnimationFrame(frame);
   DMU.runtime={get pose(){return pose},get selected(){return chosen},get walking(){return isWalk},get lift(){return lift},get touch(){return touchEnabled},get transitioning(){return !!transition},get thirdPerson(){return thirdPerson},get tour(){return trail},map,jump,zoom,paint};
 };
 

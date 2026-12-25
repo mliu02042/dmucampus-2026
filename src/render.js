@@ -268,13 +268,12 @@ DMU.Engine=(()=>{
     gl.getExtension('WEBGL_lose_context')?.loseContext();
     return gpu||'WebGL2';
   };
-  const texture=async name=>{
-    const src=window.ARC[name];
+  const texture=async (name,src=window.ARC[name],fast=false)=>{
     if(!src)throw new Error('Missing local texture '+name);
     let im=new Image();im.src=src;
     await im.decode();
     const tex=new T.Texture(im);
-    tex.flipY=false;tex.needsUpdate=true;tex.anisotropy=4;
+    tex.flipY=false;tex.needsUpdate=true;tex.anisotropy=fast?1:4;
     if(name==='surface'){tex.magFilter=T.NearestFilter;tex.minFilter=T.NearestFilter;tex.generateMipmaps=false}
     return tex;
   };
@@ -283,8 +282,10 @@ DMU.Engine=(()=>{
     constructor(canvas,gpu){
       this.low=/swiftshader|llvmpipe|basic render|warp/i.test(gpu);
       this.mobile=Math.min(innerWidth,innerHeight)<680&&matchMedia('(any-pointer:coarse)').matches||innerWidth<700;
+      this.mobile=this.mobile||/Android|iPhone|iPad|MicroMessenger/i.test(navigator.userAgent);
+      this.low=this.low||this.mobile;
       this.gpu=gpu;
-      this.renderer=new T.WebGLRenderer({canvas,antialias:!this.low,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:true});
+      this.renderer=new T.WebGLRenderer({canvas,antialias:!this.low,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false});
       this.renderer.autoClear=true;
       this.renderer.setClearColor(0xc3d8e6);
       this.renderer.outputColorSpace=T.SRGBColorSpace;
@@ -294,7 +295,7 @@ DMU.Engine=(()=>{
       this.dynamic=[];
       this.casters=[];this.extras=[];
       this.duskTarget=0;this.time=0;this.mirrorUpdate=-1;this.useReflections=!this.low;
-      this.quality=this.low?.66:this.mobile?.91:1.05;
+      this.quality=this.mobile?.79:this.low?.74:1.05;
       this.hasWater=false;this.frustum=new T.Frustum();this.mvp=new T.Matrix4();
       this.reflectionZones=[[-85,2,-95,126],[87,2,33,59],[178,2,133,89],[280,2,210,95],[423,2,232,97],[571,2,180,128],[664,2,43,92],[506,2,-224,165],[-263,2,-294,106]].map(([x,y,z,r])=>new T.Sphere(new T.Vector3(x,y,z),r));
       this.resize();
@@ -303,7 +304,7 @@ DMU.Engine=(()=>{
       const scene=document.getElementById('scene');
       const w=Math.max(1,scene.clientWidth),h=Math.max(1,scene.clientHeight);
       this.camera.aspect=w/h;this.camera.updateProjectionMatrix();
-      const ratio=Math.min(devicePixelRatio*this.quality,Math.sqrt((this.mobile?1700000:3900000)/(w*h)),this.quality*(this.mobile?1.38:1.45));
+      const ratio=Math.min(devicePixelRatio*this.quality,Math.sqrt((this.mobile?460000:3900000)/(w*h)),this.quality*(this.mobile?1.38:1.45));
       this.renderer.setPixelRatio(ratio);
       this.renderer.setSize(w,h,false);
       this.mirrorUpdate=-1;
@@ -311,8 +312,8 @@ DMU.Engine=(()=>{
     async init(){
       const names=['land','surface','detail','wall','trees','sky','dusk'];
       let tex={};
-      await Promise.all(names.map(async n=>{tex[n]=await texture(n)}));
-      const sz=this.low||this.mobile?2048:4096;
+      await Promise.all(names.map(async n=>{tex[n]=await texture(n,window.DMU_SMALL?.[n]||window.ARC[n],this.mobile)}));
+      const sz=this.mobile?1024:this.low?2048:4096;
       const ds=new T.WebGLRenderTarget(sz,sz,{minFilter:T.NearestFilter,magFilter:T.NearestFilter,depthBuffer:true});
       ds.depthTexture=new T.DepthTexture(sz,sz,T.UnsignedIntType);
       this.solar=ds;
@@ -323,8 +324,16 @@ DMU.Engine=(()=>{
       this.light.updateMatrixWorld(true);
       const mat=new T.Matrix4().multiplyMatrices(this.light.projectionMatrix,this.light.matrixWorldInverse);
       this.u={dusk:U(0),stamp:U(0),sun:U(dir),depthSize:U(sz),txSky:U(tex.sky),txDusk:U(tex.dusk),wallTex:U(tex.wall),treeTex:U(tex.trees),landTex:U(tex.land),detailTex:U(tex.detail),maskTex:U(tex.surface),solarDepth:U(ds.depthTexture),solarMatrix:U(mat),reflectTex:U(this.reflect.texture),mirrorVP:U(new T.Matrix4()),canReflect:U(0)};
+      const mobileWater=common+`
+        void main(){
+          vec3 ray=world-cameraPosition;
+          float k=clamp(abs(normalize(ray).y)*2.,0.,1.);
+          vec3 c=mix(vec3(.55,.74,.84),vec3(.055,.34,.425),k);
+          c+=.014*sin(world.x*.4+world.z*1.3+stamp);
+          gl_FragColor=vec4(haze(c*(1.-.58*dusk),ray,length(ray)),1.);
+        }`;
       const matx=(frag,ver=vertex)=>new T.ShaderMaterial({uniforms:this.u,vertexShader:ver,fragmentShader:frag.replaceAll('texture2DGradEXT','textureGrad'),side:T.DoubleSide});
-      this.m={solid:matx(solid),land:matx(groundFrag),trees:matx(plants),far:matx(distant),water:matx(ocean),shadow:matx('void main(){gl_FragColor=vec4(1.);}'),leaf:matx(shadePlants)};
+      this.m={solid:matx(solid),land:matx(groundFrag),trees:matx(plants),far:matx(distant),water:matx(this.mobile?mobileWater:ocean),shadow:matx('void main(){gl_FragColor=vec4(1.);}'),leaf:matx(shadePlants)};
       const sk=matx(heavens,`varying vec3 direction;void main(){direction=position;vec4 p=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);gl_Position=p.xyww;}`);
       sk.depthWrite=false;sk.side=T.BackSide;
       this.sky=new T.Mesh(new T.SphereGeometry(4400,48,20),sk);
@@ -332,9 +341,37 @@ DMU.Engine=(()=>{
       this.scene.add(this.sky);
       return this;
     }
+    adapt(now){
+      // Reduce fill rate only after sustained, measured stalls during movement.
+      if(!this.mobile||document.getElementById('quality').value!=='auto')return;
+      const elapsed=now-this.prevDraw;
+      this.prevDraw=now;
+      if(!(elapsed>0&&elapsed<170))return;
+      this.samples=(this.samples||0)+1;
+      this.total=(this.total||0)+elapsed;
+      if(this.samples<36)return;
+      const mean=this.total/this.samples;
+      this.samples=this.total=0;
+      if(mean>39&&this.quality>.55){
+        this.quality=Math.max(.54,this.quality-.12);this.resize();
+      }
+    }
+    async enhance(){
+      if(!window.DMU_SMALL||this.enhancing)return;
+      this.enhancing=true;
+      for(const [name,key] of [['wall','wallTex'],['land','landTex'],['trees','treeTex'],['surface','maskTex'],['detail','detailTex'],['sky','txSky'],['dusk','txDusk']]){
+        try{
+          const next=await texture(name);
+          await new Promise(resolve=>window.requestIdleCallback?window.requestIdleCallback(()=>resolve(),{timeout:1600}):setTimeout(resolve,30));
+          const old=this.u[key].value;
+          this.u[key].value=next;this.textureChanged=true;old.dispose();
+        }catch{ /* Keep the working preview if the network is slow or offline. */ }
+      }
+    }
     add(g,type='solid',cast=true,dist=0){
       if(!g||(!g.isBufferGeometry&&!g.v.length))return;
       const mesh=new T.Mesh(g.isBufferGeometry?g:g.geom(),this.m[type]);
+      if(this.mobile&&dist)dist*=.52;
       mesh.userData={type,cast,dist};
       if(dist)this.extras.push(mesh);
       if(cast)this.casters.push(mesh);
@@ -356,13 +393,22 @@ DMU.Engine=(()=>{
       for(const [o,v,m]of state){o.visible=v;o.material=m}
     }
     render(now,force=false){
+      this.adapt(now);
       const cam=this.camera;
       cam.updateMatrixWorld();
       for(const m of this.extras){
         const sphere=m.geometry.boundingSphere;
         m.visible=sphere.center.distanceTo(cam.position)<m.userData.dist+sphere.radius;
       }
+      if(this.tiles)for(const tile of this.tiles){
+        const dx=Math.max(0,Math.abs(cam.position.x-tile.x)-256),dz=Math.max(0,Math.abs(cam.position.z-tile.z)-192);
+        tile.mesh.geometry=dx*dx+dz*dz+cam.position.y**2<135**2?tile.near:tile.far;
+      }
       this.u.stamp.value=now*.001;
+      if(!this.useReflections){
+        this.u.canReflect.value=0;this.hasWater=false;
+        this.renderer.render(this.scene,cam);return;
+      }
       const gap=this.low?250:this.mobile?135:75;
       this.frustum.setFromProjectionMatrix(this.mvp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
       const seeLake=this.reflectionZones.some(s=>this.frustum.intersectsSphere(s));

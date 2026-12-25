@@ -33,7 +33,12 @@ const DMU = (() => {
   let seed=20261221;
   function rand(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/4294967296}
   const pick=ar=>ar[floor(rand()*ar.length)];
-  const decode=s=>new Uint16Array(Uint8Array.from(atob(s),x=>x.charCodeAt(0)).buffer);
+  const decode=s=>{
+    if(s instanceof Uint16Array)return s;
+    const raw=atob(s),bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+    return new Uint16Array(bytes.buffer);
+  };
   const elev=decode(D.elevation),hills=decode(D.hills);
   const ground=(x,z)=>{
     const u=clamp((x+1024)*.25,0,511.999),v=clamp((z+768)*.25,0,383.999),i=floor(u),j=floor(v),k=j*513+i;
@@ -47,7 +52,10 @@ const DMU = (() => {
   }
   const onBridge=(x,z)=>D.bridges.some(([w,p])=>nearLine(x,z,p)<w*.5+.3)||D.walks.some(p=>nearLine(x,z,p)<1.6);
   const water=(x,z)=>D.water.some(([p,...holes])=>inside(x,z,p)&&!holes.some(h=>inside(x,z,h)));
-  const blocked=[],passages=[];
+  // Small local buckets cover all movement probes (radius <= 1 m).
+  const grid=new Map(),passages=[],empty=[];
+  const bin=(x,z)=>floor(x/32)+4096*floor(z/32);
+  const nearby=(x,z)=>grid.get(bin(x,z))||empty;
   function covers(q,x,z,pad){
     const [x0,z0,x1,z1]=q.b;
     if(x<x0-pad||z<z0-pad||x>x1+pad||z>z1+pad)return false;
@@ -55,7 +63,13 @@ const DMU = (() => {
   }
   function barrier(p,top=20){
     const b=bounds(p);
-    blocked.push({p,top,b,loop:[...p,p[0]]});
+    const item={p,top,b,loop:[...p,p[0]]};
+    for(let i=floor((b[0]-1)/32);i<=floor((b[2]+1)/32);i++)
+      for(let j=floor((b[1]-1)/32);j<=floor((b[3]+1)/32);j++){
+        const key=i+4096*j;
+        if(!grid.has(key))grid.set(key,[]);
+        grid.get(key).push(item);
+      }
   }
   function passage(p,soffit,top){
     passages.push({p,soffit,top,b:bounds(p),loop:[...p,p[0]]});
@@ -78,22 +92,44 @@ const DMU = (() => {
     if(b.t!='garden'&&!omitted.includes(b.id))barrier(b.p,b.top+.6);
   }
   // Ring walls and overhead passages use exactly the arcs drawn by architecture().
-  barrier(rect(-202,57,36,57,.01),50);
-  barrier(rect(...library.c,119,106.4,library.ang),36);
+  // The two library towers have separate footprints in buildings.js.
+  barrier(rect(...library.c,119.25,106.4,library.ang),32.63);
   barrier(oval(167,-46,42,42),32);
-  barrier(oval(168,-8,37,28),26);
+  barrier(oval(158,-5,39,28),16.02);
   function obstacleHeight(x,z,padding=0){
     let h=0;
-    for(const q of blocked){
+    for(const q of nearby(x,z)){
       if(covers(q,x,z,padding))h=max(h,q.top);
     }
     return h;
   }
+  // At the same x,z a camera may be below an arcade or above its roof.
+  // Select the open interval containing the current altitude, never jump between them.
+  function flightBounds(x,z,y,pad=.62){
+    let low=eyeLevel(x,z),high=Infinity;
+    const roof=obstacleHeight(x,z,pad);
+    if(roof)low=max(low,roof+.36);
+    if(water(x,z)&&!onBridge(x,z))low=max(low,4.02);
+    for(const q of passages){
+      if(!covers(q,x,z,pad))continue;
+      if(y>=q.top+.36)low=max(low,q.top+.36);
+      else high=min(high,q.soffit-.36);
+    }
+    return {low,high};
+  }
+  function openAir(x,z,y,pad=.62){
+    if(abs(x)>963||abs(z)>695)return false;
+    const {low,high}=flightBounds(x,z,y,pad);
+    return y>=low-1e-6&&y<=high+1e-6;
+  }
   function canWalk(x,z,padding=.62,lift=0){
+    if(lift>0)return openAir(x,z,eyeLevel(x,z)+lift,padding);
     if(abs(x)>963||abs(z)>695||obstacleHeight(x,z,padding))return false;
-    if(lift>0&&eyeLevel(x,z)+lift>ceiling(x,z,padding)-.35)return false;
-    if(water(x,z)&&!onBridge(x,z))return false;
-    return true;
+    return !water(x,z)||onBridge(x,z);
+  }
+  function cameraBlocked(x,z,y,pad=.3){
+    if(y<max(ground(x,z),obstacleHeight(x,z,pad))+.3)return true;
+    return passages.some(q=>y>q.soffit-.24&&y<q.top+.3&&covers(q,x,z,pad));
   }
   const eyeLevel=(x,z)=>{
     let y=max(ground(x,z),onBridge(x,z)?4.97:0);
@@ -197,5 +233,5 @@ const DMU = (() => {
       g.setIndex(this.idx);g.computeBoundingSphere();return g;
     }
   }
-  return {D,T,cos,sin,sqrt,hypot,abs,max,min,PI,TAU,atan2,floor,round,clamp,mix,turn,bearing,len,along,arc,oval,rect,between,winding,inside,nearLine,rand,pick,ground,hills,elev,bounds,onBridge,water,canWalk,safePoint,eyeLevel,obstacleHeight,barrier,passage,ceiling,airFloor,library,omitted,color,shade,XZ,tris,Batch};
+  return {D,T,cos,sin,sqrt,hypot,abs,max,min,PI,TAU,atan2,floor,round,clamp,mix,turn,bearing,len,along,arc,oval,rect,between,winding,inside,nearLine,rand,pick,ground,hills,elev,bounds,onBridge,water,canWalk,safePoint,eyeLevel,obstacleHeight,barrier,passage,ceiling,airFloor,flightBounds,openAir,cameraBlocked,library,omitted,color,shade,XZ,tris,Batch};
 })();

@@ -22,7 +22,7 @@
   timer=setTimeout(()=>fallback('Timeout'),location.protocol==='file:'?24000:60000);
   try{
     const query=new URL(location.href).searchParams;
-    if(query.has('lite')||(inWeChat&&!query.has('3d')))return fallback(inWeChat?'微信内置浏览器使用轻量兼容模式':'Compatibility mode');
+    if(query.has('lite'))return fallback();
     tell(14,'正在读取校园数据…');
     const gpu=window.THREE&&DMU.Engine.probe();
     if(!gpu){fallback('WebGL2 unavailable');return}
@@ -30,12 +30,15 @@
     tell(36,'正在载入建筑材质…');await e.init();if(done)return;
     tell(61,'正在搭建东西山…');await wait();
     if(done)return;
-    DMU.terrain(e);DMU.architecture(e);DMU.forest(e);DMU.city(e);DMU.details(e);
+    DMU.terrain(e);DMU.architecture(e);
+    tell(72,'正在铺设道路和绿化…');await wait();if(done)return;
+    DMU.forest(e);DMU.city(e);DMU.details(e);
     tell(85,'正在计算光影…');await wait();await wait();
     if(done)return;
     e.shadow();DMU.start(e);
     tell(100,'欢迎来到海大');await wait();await wait();
     window.campusEngine=e;
     exit();
+    if(!e.mobile&&window.DMU_SMALL&&!navigator.connection?.saveData)setTimeout(()=>e.enhance(),850);
   }catch(err){console.error(err);fallback(err)}finally{clearTimeout(timer)}
 })();

@@ -13,7 +13,25 @@ DMU.terrain=function(e){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(v,3));
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();e.add(g,'land',false);
+    g.setIndex(idx);g.computeVertexNormals();g.computeBoundingSphere();const mesh=e.add(g,'land',false);
+    // Coarse interiors keep all edge samples, so adjacent tiles have no cracks.
+    const far=new T.BufferGeometry();
+    for(const [key,v] of Object.entries(g.attributes))far.setAttribute(key,v);
+    const tri=[],step=4;
+    for(let j=0;j<96;j+=step)for(let i=0;i<128;i+=step){
+      const k=i+j*N,r=k+step,b=k+step*N,t=b+step;
+      if(i&&j&&i+step<128&&j+step<96)tri.push(k,b,r,r,b,t);
+      else{
+        const loop=[k],center=k+(N+1)*step/2;
+        if(!i)for(let a=1;a<step;a++)loop.push(k+a*N);
+        loop.push(b);if(j+step===96)for(let a=1;a<step;a++)loop.push(b+a);
+        loop.push(t);if(i+step===128)for(let a=1;a<step;a++)loop.push(t-a*N);
+        loop.push(r);if(!j)for(let a=1;a<step;a++)loop.push(r-a);
+        for(let a=0;a<loop.length;a++)tri.push(center,loop[a],loop[(a+1)%loop.length]);
+      }
+    }
+    far.setIndex(tri);far.boundingSphere=g.boundingSphere;
+    (e.tiles??=[]).push({mesh,near:g,far,x:x*4-768,z:z*4-576});
   }
   const sea=new Batch(),edges=new Batch(),horizon=new Batch();
   for(const [p,...holes] of D.water){
@@ -39,7 +57,8 @@ DMU.terrain=function(e){
   }
   // The background continues out to the Yellow Sea. Raw terrain is blended at the map edges.
   sea.flat(D.coast,.1,'#234256');
-  for(let iz=0;iz<=240;iz++)for(let ix=0;ix<=240;ix++){
+  const stride=e.mobile?3:2,dim=240/stride+1;
+  for(let iz=0;iz<=240;iz+=stride)for(let ix=0;ix<=240;ix+=stride){
     const x=ix*60-7200,z=iz*60-7200;
     const val=hills[iz*241+ix]*.1;
     let y=val;
@@ -47,9 +66,9 @@ DMU.terrain=function(e){
     if(dil<225)y=DMU.mix(ground(x,z)-2,val,clamp(dil/225));
     if(dil>0&&inside(x,z,D.coast))y=-7;
     const c=shade(val>57?'#527454':'#91916e',.91+val*.001+rand()*.11);
-    const k=iz*241+ix;
+    const k=iz/stride*dim+ix/stride;
     horizon.vertex([x,y,z],[0,1,0],c,0,0,16);
-    if(ix<240&&iz<240&&Math.max(abs(x+30)-1024,abs(z+30)-768)>-55)horizon.idx.push(k,k+241,k+1,k+1,k+241,k+242);
+    if(ix<240&&iz<240&&Math.max(abs(x+30*stride)-1024,abs(z+30*stride)-768)>-55*stride)horizon.idx.push(k,k+dim,k+1,k+1,k+dim,k+dim+1);
   }
   e.add(sea,'water',false);e.add(edges);e.add(horizon,'far',false);
 };
@@ -68,7 +87,7 @@ DMU.forest=function(e){
     const hue=1+((seed%19)/18-.6)*.33;
     const c=shade([.94,.949,.90],hue);
     const close=hypot(x,z)<540;
-    const planes=close?3:2;
+    const planes=e.mobile?2:close?3:2;
     for(let i=0;i<planes;i++){
       const a=i*PI/planes+seed*.251;
       const dx=cos(a)*w*.52,dz=sin(a)*w*.52;
@@ -80,7 +99,7 @@ DMU.forest=function(e){
       b.vertex([x-dx,ty,z-dz],n,c,u0,v0,1);
       b.idx.push(m,m+1,m+2,m,m+2,m+3);
     }
-    if(k!==3){
+    if(k!==3&&!e.mobile){
       const ws=w*.85,dep=w*1.1;
       for(let i=0;i<2;i++){
         const ang=seed+PI*i;

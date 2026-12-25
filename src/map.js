@@ -2,7 +2,8 @@
 DMU.atlas=function(app){
   const {$,icon}=UI;
   const {D,clamp,min,max,hypot,atan2,PI,cos,sin,ground,inside,canWalk,safePoint,locations,byId,obstacleHeight}=DMU;
-  const pic=new Image(),c=$('atlasCanvas'),m=$('miniCanvas'),d=c.getContext('2d'),small=m.getContext('2d');
+  let pic=new Image();
+  const c=$('atlasCanvas'),m=$('miniCanvas'),d=c.getContext('2d'),small=m.getContext('2d');
   let width,height,ratio,scale=1,ox=0,oz=0,s0=1,highlights=[],filter='推荐',hover=null,triggers=[],results=[];
   const categorise=b=>/体育|游泳|球场|求生|运动/.test(b.name)?'运动':b.t==='dorm'||/餐厅|商店|食堂|医院|浴池|公寓|活动|面包|酒店|会馆|生活|书屋/.test(b.name)?'生活':'教学';
   const skip=/^实验室废弃物|^3号楼$|^山海云极$|^观心海$|^行善$|^思善$/;
@@ -167,6 +168,14 @@ DMU.atlas=function(app){
   }
   function show(){
     if($('atlas').open)return;
+    if(!pic.src||(!pic.naturalWidth&&pic.complete)){
+      if(window.DMU_SMALL?.map){
+        pic.src=window.DMU_SMALL.map;
+        const full=new Image();
+        full.onload=()=>{pic=full;draw()};
+        full.src='assets/map.webp';
+      }else pic.src='assets/map.webp';
+    }
     $('find').value='';filter='推荐';
     app.modal($('atlas'));resize(true);search();requestAnimationFrame(()=>resize(true));
   }
@@ -213,6 +222,6 @@ DMU.atlas=function(app){
     choice(pointFor(u,v));
   };
   new ResizeObserver(()=>resize()).observe(c);
-  pic.onload=()=>{mini();draw()};pic.src='assets/map.webp';
+  pic.onload=()=>{mini();draw()};
   return {show,mini,tune,buildings,all,pointFor,choice};
 };
