@@ -1,6 +1,6 @@
 # 海大漫游 2026
 
-[打开校园](https://mliu02042.github.io/dmucampus-2026/) · [触屏步行](https://mliu02042.github.io/dmucampus-2026/?touch=1&walk=1) · [西山图书馆](https://mliu02042.github.io/dmucampus-2026/#library) · [学汇楼通道](https://mliu02042.github.io/dmucampus-2026/?walk=1#b161142107)
+[打开校园](https://mliu02042.github.io/dmucampus-2026/) · [触屏步行](https://mliu02042.github.io/dmucampus-2026/?touch=1&walk=1) · [西山图书馆](https://mliu02042.github.io/dmucampus-2026/#library) · [学汇楼通道](https://mliu02042.github.io/dmucampus-2026/?walk=1#b161142107) · [西山体育场](https://mliu02042.github.io/dmucampus-2026/?walk=1#west) · [英华五内院](https://mliu02042.github.io/dmucampus-2026/?walk=1#b1450427822)
 
 横向屏幕上画面自动铺满。窄窗口中保留 16∶9 的横向画面，点右上角「横屏全屏」或按 F 进入全屏。若内嵌浏览器限制全屏，可在 Edge 或 Chrome 中打开后按 F11。
 

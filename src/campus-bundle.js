@@ -1,5 +1,5 @@
 'use strict';
-window.DMU_VERSIONS={"map":"2c5ec4aede","panorama-compass":"05f18193bd","panorama-east":"a844f7eb2f","panorama-gate":"9cbf3281f9","panorama-gym":"c9d8874658","panorama-lake":"3692ad4cb3","panorama-library":"1518525b18","panorama-main":"4cfb2183a6","panorama-overview":"d374084ead","panorama-ring":"e92fa0b84c","panorama-west":"292bc9d6d8","shot-compass":"cfa56fd162","shot-east":"d4109fa9bb","shot-gate":"74019441bb","shot-gym":"6b0ae5cb81","shot-lake":"6e184069e4","shot-library":"743e9102d9","shot-main":"93a30b9a25","shot-overview":"8eb5acdb15","shot-ring":"598800e2a7","shot-west":"91652d734d","thumb-compass":"8c5a174d71","thumb-east":"1bb05b386b","thumb-gate":"9fcb50b9e8","thumb-gym":"df0f6457a9","thumb-lake":"1e6a592776","thumb-library":"17dc5b17f9","thumb-main":"44940ca8fe","thumb-overview":"b5f240e3c7","thumb-ring":"b09d6c335e","thumb-west":"ae1297d1dc"};
+window.DMU_VERSIONS={"map":"2c5ec4aede","panorama-b1450427822":"d1f7c76a9b","panorama-compass":"b4a2feb424","panorama-east":"a844f7eb2f","panorama-gate":"9cbf3281f9","panorama-gym":"c9d8874658","panorama-lake":"277e32d139","panorama-library":"1518525b18","panorama-main":"4cfb2183a6","panorama-overview":"299b77b5ee","panorama-ring":"e92fa0b84c","panorama-west":"a569d861b3","shot-b1450427822":"87ca14c4e2","shot-compass":"641c2878e8","shot-east":"d4109fa9bb","shot-gate":"74019441bb","shot-gym":"6b0ae5cb81","shot-lake":"93c703b103","shot-library":"743e9102d9","shot-main":"93a30b9a25","shot-overview":"0d2291abd2","shot-ring":"598800e2a7","shot-west":"03331fe951","thumb-b1450427822":"e31076cea7","thumb-compass":"522f0eef96","thumb-east":"1bb05b386b","thumb-gate":"9fcb50b9e8","thumb-gym":"df0f6457a9","thumb-lake":"f9328517bb","thumb-library":"17dc5b17f9","thumb-main":"44940ca8fe","thumb-overview":"e052e12dc3","thumb-ring":"b09d6c335e","thumb-west":"a2337b7b72"};
 'use strict';
 const UI=(()=>{
  const dict={
@@ -87,6 +87,26 @@ const DMU = (() => {
     return new Uint16Array(bytes.buffer);
   };
   const elev=decode(D.elevation),hills=decode(D.hills);
+  // Local frame shared by the courtyard paving, entrance mesh and walking surface.
+  const fifthWing=D.buildings.find(b=>b.id===1450427822).p;
+  const fifth={
+    a:bearing(fifthWing[5],fifthWing[6]),center:len(fifthWing[5],fifthWing[6])*10/16,
+    grade:14.6,step:.16,run:.34,landing:2.34,
+    at(u,v){return turn(this.a,u,v,...fifthWing[5])},
+    uv(x,z){return turn(-this.a,x-fifthWing[5][0],z-fifthWing[5][1])},
+    rise(u,v){
+      if(v<0||v>this.landing+5*this.run)return 0;
+      if(abs(u)<=3.94)return this.step*clamp(5-(v-this.landing)/this.run,0,5);
+      if(u<0&&v>=.40&&v<=2.34)return this.step*5*clamp((u+14.5)/10.4);
+      return 0;
+    }
+  };
+  // Grade just the hardstanding. Keep the sloping roads beyond its edges.
+  for(let j=143;j<181;j++)for(let i=101;i<131;i++){
+    const [u,v]=fifth.uv(i*4-1024,j*4-768),k=j*513+i;
+    const f=clamp(min(u+15,66-u,v+14,51-v)/10);
+    elev[k]=round(mix(elev[k],fifth.grade*100,f*f*(3-2*f)));
+  }
   const ground=(x,z)=>{
     const u=clamp((x+1024)*.25,0,511.999),v=clamp((z+768)*.25,0,383.999),i=floor(u),j=floor(v),k=j*513+i;
     const a=u-i,b=v-j;
@@ -131,7 +151,7 @@ const DMU = (() => {
     for(const q of passages)if(covers(q,x,z,pad))y=max(y,q.top);
     return y+2;
   }
-  const omitted=[161142107,161142108,161142400,1409995956,219032056];
+  const omitted=[237584159,161142107,161142108,161142400,1409995956,219032056];
   const library={c:[4.1,183.8],ang:.586};
   for(const b of D.buildings) {
     if(b.id===1409995956){b.h=23.9;b.lv=4}
@@ -180,6 +200,13 @@ const DMU = (() => {
     if(y<max(ground(x,z),obstacleHeight(x,z,pad))+.3)return true;
     return passages.some(q=>y>q.soffit-.24&&y<q.top+.3&&covers(q,x,z,pad));
   }
+  function tribune(x,z){
+    const [u,v]=turn(.034,x+315,z-24);
+    if(abs(v)>17.75||u> -49.72||u< -65.4)return 0;
+    if(abs(v)>13.8)return 8+.2377*clamp((-u-49.85)/.5+.5,0,31);
+    if(u>=-54.51)return 8+.177*clamp((-u-49.76)/.44+.5,0,11);
+    return 0;
+  }
   const eyeLevel=(x,z)=>{
     let y=max(ground(x,z),onBridge(x,z)?4.97:0);
     if(x>-45&&x<108&&z>75&&z<200){
@@ -188,6 +215,12 @@ const DMU = (() => {
     }
     if(abs(x-163)<12.9&&z>25&&z<28.51)y=max(y,7.4-.15*clamp((z-25.41)/.43,0,7));
     if(x>375&&x<392&&z>-46&&z<-39)y=max(y,11.19-.15*clamp((z+42.62+(x-383)*.056)/.37,0,7));
+    if(x>-383&&x<-360&&z>3&&z<48)y=max(y,tribune(x,z));
+    if(x>-582&&x<-530&&z>-155&&z<-120){
+      const [u,v]=fifth.uv(x,z);
+      const rise=fifth.rise(u-fifth.center,v);
+      if(rise>0)y=max(y,fifth.grade+rise);
+    }
     return y+1.72;
   };
   function safePoint(x,z,preferRoad=false){
@@ -284,7 +317,7 @@ const DMU = (() => {
       g.setIndex(this.idx);g.computeBoundingSphere();return g;
     }
   }
-  return {D,T,cos,sin,sqrt,hypot,abs,max,min,PI,TAU,atan2,floor,round,clamp,mix,turn,bearing,len,along,arc,oval,rect,between,winding,inside,nearLine,rand,pick,ground,hills,elev,bounds,onBridge,water,canWalk,safePoint,eyeLevel,obstacleHeight,barrier,passage,ceiling,airFloor,flightBounds,openAir,cameraBlocked,library,omitted,color,shade,XZ,tris,Batch};
+  return {D,T,cos,sin,sqrt,hypot,abs,max,min,PI,TAU,atan2,floor,round,clamp,mix,turn,bearing,len,along,arc,oval,rect,between,winding,inside,nearLine,rand,pick,ground,hills,elev,bounds,onBridge,water,canWalk,safePoint,eyeLevel,obstacleHeight,barrier,passage,ceiling,airFloor,flightBounds,openAir,cameraBlocked,library,fifth,omitted,color,shade,XZ,tris,Batch};
 })();
 
 ;
@@ -293,7 +326,7 @@ DMU.locations=[
  {id:'ring',name:'罗马柱广场',area:'西山',xy:[-63,57],height:13,view:[101,86,10,-124,14,40,42],walk:[-35,57,-157,57,.099],photo:2,desc:'穿过八根白色立柱，学汇楼和科学会馆在两侧展开，正前方是老图书馆。',keys:'罗马柱 学汇楼 科学会馆 老图书馆 校训 孔子'},
  {id:'lake',name:'心海湖',area:'湖畔',xy:[-87,-115],height:0,view:[61,45,22,-114,8,-109,47],walk:[-103,-76,-37,-106,-.01],photo:3,desc:'心海湖在东西山之间。沿岸望去，能看到树影、亲水步道和西山的弧形楼群。',keys:'湖畔 湖心岛 凌水河 心海'},
  {id:'library',name:'西山图书馆',area:'西山',xy:[4,184],height:30.1,view:[-7,39,54,23,17,150,47],walk:[49,95,31,145,.21],desc:'从学海路望向西山图书馆。换到空中，可以看到屋顶中央的多边形采光井。',keys:'新图书馆 新馆 书馆'},
- {id:'west',name:'西山体育场',area:'西山',xy:[-315,23],height:2,view:[-224,71,129,-324,9,18,54],walk:[-272,10,-380,30,.015],desc:'环形教学楼西侧是红色跑道。沿看台往北，可以走到司南广场。',keys:'西操 西山操场 运动场 球场 田径场'},
+ {id:'west',name:'西山体育场',area:'西山',xy:[-315,23],height:2,view:[-224,71,129,-324,9,18,54],walk:[-272,10,-380,30,.015],desc:'西侧蓝色顶棚下是主席台，北弯道和东侧直道旁有彩色看台。穿过东侧栏杆间的入口可以走上跑道。',keys:'西操 西山操场 运动场 球场 田径场'},
  {id:'gym',name:'体育馆',area:'东山',xy:[167,-46],height:27,view:[-7,78,111,163,21,-40,45],walk:[167,54,163,-43,.137],desc:'体育馆的圆形屋顶紧邻心海湖，向北可以找到游泳馆和东山体育场。',keys:'体育中心 圆顶'},
  {id:'east',name:'东山体育场',area:'东山',xy:[16,-229],height:2,view:[97,85,-115,11,11,-235,49],walk:[22,-239,-69,-268,.022],desc:'沿着跑道向西看，越过湖畔的树梢，就是西山校区。',keys:'东操 东山操场 运动场 球场 田径场'},
  {id:'main',name:'综合楼',area:'东山',xy:[533,-91],height:42,view:[518,36,121,529,17,-81,43],walk:[532,-14,531,-91,.19],photo:4,desc:'两翼微微折转的综合楼面向楼前花园，远航楼就在它的西侧。',keys:'主楼 行政楼'},
@@ -312,6 +345,12 @@ DMU.gallery=[
  ['航海教学','学校官网展示的航海教学场景。','overview']
 ];
 DMU.byId=Object.fromEntries(DMU.locations.map(p=>[p.id,p]));
+// This building also has its own panorama when WebGL is unavailable.
+DMU.byId.b1450427822={
+ id:'b1450427822',b:1450427822,name:'英华五号公寓',area:'西山',xy:[-580.5,-129.4],height:42.6,
+ view:[-495.92,77.91,-51.51,-580.77,33,-127.71,51],
+ walk:[...DMU.fifth.at(DMU.fifth.center-1.8,17),...DMU.fifth.at(DMU.fifth.center,0),.19]
+};
 DMU.extra=[
  {name:'老图书馆',xy:[-190,57],height:44,to:'ring',b:161142400},
  {name:'学汇楼',xy:[-118,121],height:28,to:'ring',b:161142107},
@@ -385,7 +424,7 @@ DMU.Engine=(()=>{
   float shadeAt(vec3 pos,vec3 n){
     vec3 p=(solarMatrix*vec4(pos+n*.066,1.)).xyz*.5+.5;
     if(p.x<=.001||p.x>=.999||p.y<=.001||p.y>=.999||p.z>=1.0)return 1.0;
-    float z=p.z-(.000040+.000135*(1.-abs(dot(n,sun))))*(4096./depthSize);
+    float z=p.z-(.000047+.000175*(1.-abs(dot(n,sun))))*(4096./depthSize);
     vec2 p0=p.xy*depthSize-.5,f=fract(p0),u=(floor(p0)+.5)/depthSize;
     vec2 k=vec2(1./depthSize,0.);
     float a=mix(sampleShadow(u,z),sampleShadow(u+k.xy,z),f.x);
@@ -439,6 +478,47 @@ DMU.Engine=(()=>{
       albedo*=1.-.124*grout*(1.-smoothstep(42.,185.,dist));
     }else if(matID>17.5&&matID<18.5){
       spec=.93;
+    }else if(matID>19.5&&matID<23.5){
+      // Each dorm bay has a recessed, three-part window with a transom.
+      // Grey infill starts above the first two floors, with a pale band every other floor.
+      vec2 q=fract(fuv);
+      vec2 t=abs(q-.5);
+      float aa=clamp(fwidth(fuv.x)+fwidth(fuv.y),.0007,.08);
+      vec2 joints=abs(fract(fuv*vec2(3.,4.))-.5);
+      float seam=smoothstep(.489-aa*.46,.497,max(joints.x,joints.y));
+      albedo*=.971+.048*hash21(floor(fuv*vec2(3.,4.)))+.037*(noise2(world.xy*19.+world.zy*13.)-.5);
+      albedo*=1.-.23*seam*(1.-smoothstep(21.,94.,dist));
+      if(matID<22.5){
+        vec2 extent=vec2(.333,.252);
+        vec2 pc=vec2(t.x,abs(q.y-.473));
+        float windowMask=1.-smoothstep(.0,.36*aa,max(pc.x-extent.x,pc.y-extent.y));
+        if(matID>20.5&&t.x<.348){
+          float band=step(.725,q.y)+step(q.y,.221);
+          vec3 infill=q.y>.72?vec3(.557,.563,.59):matID>21.5?vec3(.936,.927,.898):baseColor;
+          albedo=mix(albedo,infill*(.963+.038*noise2(world.xy*16.+world.zy*14.)),band);
+        }
+        vec2 cell=floor(fuv);
+        float k=hash21(cell+vec2(36.,8.));
+        float rv=hash21(cell+13.2);
+        float border=min(extent.x-pc.x,extent.y-pc.y);
+        float mullion=min(abs(t.x-.184),abs(q.y-.383));
+        float frame=1.-smoothstep(.004,.008+aa*.51,min(mullion,border*.62));
+        float rail=1.-smoothstep(.001,.004+aa*.27,abs(q.y-.718));
+        float closed=step(.31,rv)*step(.475-.32*rv,abs(q.x-.43-.15*k))*step(.384,q.y);
+        vec3 pane=mix(vec3(.115,.172,.216),vec3(.26,.33,.36),k);
+        pane=mix(pane,mix(vec3(.61,.61,.57),vec3(.44,.53,.64),k)*(.88+.12*sin(139.*q.x)),closed);
+        pane*=.61+.39*smoothstep(0.,.039,border);
+        if(k>.665)extra+=dusk*windowMask*vec3(1.,.77,.49)*(.29+.34*rv)*(1.-frame);
+        pane=mix(pane,vec3(.845,.841,.804),max(frame,rail));
+        spec=windowMask*(1.-frame)*(.89-.43*closed);
+        albedo=mix(albedo,pane,windowMask);
+        albedo*=1.-.21*(1.-smoothstep(.0,.02,abs(border+.005)))*(1.-windowMask);
+      }
+    }else if(matID>23.5&&matID<24.5){
+      vec2 p=abs(fract(fuv)-.5)*2.;
+      float k=1.-smoothstep(.58,1.,fwidth(fuv.x));
+      if(k>.5&&(p.x>.943||length(vec2(p.x,max(0.,p.y-.4)))>1.016))discard;
+      albedo*=1.+k*(.13-.32*p.x*p.x-.19*fuv.y+.09*hash21(floor(fuv)));
     }else if(matID>18.5){
       extra+=baseColor*(.34+dusk*1.66);
     }
@@ -464,10 +544,17 @@ DMU.Engine=(()=>{
     vec2 uv=mat2(cs,-sn,sn,cs)*local;
     vec2 p=abs(uv);
     float curve=length(vec2(p.x,max(0.,p.y-42.5)));
-    if(curve>48.)return old;
+    if(curve>(orientation<-.5?48.:55.3))return old;
+    if(curve>48.){
+      float rim=abs(curve-48.18);
+      vec3 strip=vec3(.395,.521,.426)*(.97+.046*noise2(uv*6.));
+      return mix(strip,vec3(.827,.803,.744),.83*(1.-smoothstep(.041,.11,rim)));
+    }
     float ink=0.;
     float grit=hash21(floor(world.xz*110.))-.5;
     vec3 turf=vec3(.628,.256,.184)+grit*.065;
+    bool westField=orientation>-.5;
+    if(westField)turf=vec3(.72,.357,.246)+grit*.054;
     float blur=1.-smoothstep(30.,335.,dist);
     if(curve>=36.35&&curve<46.48){
       float lane=(curve-36.5)/1.22;
@@ -483,6 +570,11 @@ DMU.Engine=(()=>{
     if(p.x<=34.&&p.y<=52.5){
       float stripe=step(10.4,mod(uv.y+52.,20.8));
       turf=vec3(.235,.476,.208)+vec3(.045,.047,.022)*stripe;
+      if(westField){
+        stripe=step(5.2,mod(uv.y+52.,10.4));
+        turf=vec3(.221,.435,.138)+vec3(.102,.105,.031)*stripe;
+        turf+=.016*vec3(1.,.68,.53)*noise2(uv*vec2(1.4,28.));
+      }
       turf+=grit*.059+(noise2(uv*.61)-.5)*.042;
       ink=max(ink,paint(max(p.x-33.51,p.y-52.),.086));
       ink=max(ink,paint(uv.y,.065));
@@ -538,8 +630,34 @@ DMU.Engine=(()=>{
         c=mix(c,apron?vec3(.44,.219,.19):vec3(.34,.28,.257),1.-smoothstep(width-.05,width+.04,border));
       }
     }
+    if(world.x< -516.&&world.x> -613.&&world.z< -74.&&world.z> -161.){
+      vec2 p=mat2(.96428,-.26491,.26491,.96428)*(world.xz-vec2(-582.39,-152.01));
+      if(p.x>-.5&&p.x<56.&&p.y>-.5&&p.y<48.){
+        float grit=(hash21(floor(p*109.))-.5)*(1.-smoothstep(6.,64.,dist));
+        float joint=min(abs(p.y-4.7),abs(p.x-45.4));
+        vec3 pavement=vec3(.525,.516,.509)*(.94+.063*noise2(p*.5)+.097*grit+.049*noise2(p*4.));
+        if(p.x>45.4&&p.x<52.2&&p.y>7.)pavement=vec3(.63,.617,.589)*(.87+.079*dt+.09*grit);
+        if(joint<.092)pavement*=.64+.18*step(.5,fract((p.x+p.y)*9.));
+        c=pavement*(.74+.26*smoothstep(0.,1.62,min(p.x,p.y)));
+      }
+    }
     vec2 west=world.xz-vec2(-315.,24.),east=world.xz-vec2(16.,-229.);
-    if(dot(west,west)<8600.)c=stadium(c,west,-.034,dist);
+    if(dot(west,west)<9900.)c=stadium(c,west,-.034,dist);
+    if(west.x> -90.&&west.x<75.&&abs(west.y)<111.){
+      vec2 pitch=mat2(.999422,.033993,-.033993,.999422)*west;
+      vec2 south=world.xz-vec2(-283.41,111.87);
+      float distGate=abs(dot(south,vec2(.84327,-.53749)));
+      float forward=dot(south,vec2(.53749,.84327));
+      bool atEntry=(pitch.x>48.1&&pitch.x<61.&&abs(pitch.y+32.)<3.93)||
+        (pitch.y< -75.&&pitch.y> -107.&&abs(pitch.x+42.14)<3.65)||
+        (pitch.x< -50.&&pitch.x> -80.&&abs(pitch.y+54.55)<2.95)||
+        (forward> -5.1&&forward<16.8&&distGate<2.88);
+      if(atEntry){
+        vec2 f=fract(pitch*vec2(1.25,2.5));
+        float joints=smoothstep(.46,.495,max(abs(f.x-.5),abs(f.y-.5)));
+        c=vec3(.677,.656,.617)*(.88+.13*dt+.071*noise2(pitch*4.)-.16*joints*(1.-smoothstep(6.,44.,dist)));
+      }
+    }
     if(dot(east,east)<8600.)c=stadium(c,east,-1.216,dist);
     vec3 N=normalize(face);
     float ndl=max(0.,dot(N,sun));float sh=shadeAt(world,N);
@@ -878,11 +996,19 @@ DMU.forest=function(e){
       courtyard.push([...turn(i*PI/2,u,v,-127,57),w,h,0,i*31+u]);
     }
   }
+  for(const [u,v,w,h,seed] of [[48.6,10.6,8.8,11.3,36],[48.6,20.5,9.8,12.4,53],[48.6,30.4,9.7,12,14],[48.6,40.3,8,11.5,26]]){
+    courtyard.push([...DMU.fifth.at(u,v),w,h,0,seed]);
+  }
   const trees=D.trees.filter(([x,z])=>hypot(x+127,z-57)>36&&!(x>370&&x<402&&z>-13&&z<24));
   for(const [x,z,w,h,k,seed] of trees.concat(courtyard)){
     const [u,v]=turn(-DMU.library.ang,x-DMU.library.c[0],z-DMU.library.c[1]);
     if(v<-49&&v>-107&&Math.abs(u)<56&&h!==8.4)continue;
     if(Math.abs(x+132)<8&&Math.abs(z-57)>43&&Math.abs(z-57)<91)continue;
+    if(hypot(x+360.3,z+68.5)<4.6)continue;
+    if(x>-610&&x<-517&&z>-161&&z<-85){
+      const [s,t]=DMU.fifth.uv(x,z);
+      if(s>=0&&s<47&&t>=0&&t<47)continue;
+    }
     const id=[Math.floor(x/320),Math.floor(z/320)].join('_');
     if(!chunks.has(id))chunks.set(id,new Batch());
     const b=chunks.get(id);
@@ -1554,17 +1680,225 @@ DMU.architecture=function(e){
       D.trees.push([x,z,5.9,8.2,0,Math.floor(x*.7)]);
     }
   }
+  // The west dormitory's three wings follow the footprint and its inner faces.
+  function yinghuaFive({p,lv,top},b,d){
+    const F=DMU.fifth,a=F.a,y=F.grade,base=y+5*F.step;
+    const brown='#d2b092',cap='#c5b4a6',metal='#d1d1ca';
+    const step=(top-base)/lv,cc=(u,v)=>F.at(F.center+u,v);
+    const wallLow=min(...p.map(s=>ground(...s)),y)-.95;
+    b.walls(p,wallLow,base,'#887d77',14,2.6,1,.8);
+    const bays=[25,13,6,8,14,16,5,21];
+    for(let j=0;j<p.length;j++){
+      const l=p[j],r=p[(j+1)%p.length],L=len(l,r),dir=bearing(l,r),pt=frame(...l,dir);
+      const baysN=bays[j],span=L/baysN,side=j===2||j===6;
+      const wall=(start,end,lo,hi,m,rows,offset=0)=>{
+        const A=pt(span*start,0),B=pt(span*end,0);
+        b.wall(A,B,lo,hi,brown,m,end-start,rows,offset+j*31+start,.96);
+      };
+      // Tan plinth and first two storeys. Leave a two-bay opening at the entrance.
+      if(j===5){
+        wall(0,9,base,base+step*2,20,2);
+        wall(11,16,base,base+step*2,20,2);
+        wall(9,11,base+step,base+step*2,20,1);
+      }else wall(0,baysN,base,base+2*step,20,2);
+      const first=side?0:j===3?2:j===1?3:j===7?2:0;
+      const last=side?0:j===5?baysN-2:j===0?baysN-3:baysN;
+      for(let level=2;level<lv;level++){
+        const h=base+level*step;
+        if(first)wall(0,first,h,h+step,20,1,level*37);
+        if(last>first)wall(first,last,h,h+step,level%2?22:21,1,level*37);
+        if(last<baysN)wall(last,baysN,h,h+step,20,1,level*37);
+      }
+      for(let k=0;k<=baysN;k++){
+        const u=span*k;
+        if(k>first&&k<last){
+          const h=base+step*2;
+          b.box(...pt(u,.058),h,.94,top-h,.164,'#caa789',dir,23,brown,1,lv-2);
+          if((k+1)%3!==0){
+            for(let s of [-1,1])d.box(...pt(u+s*.422,.149),h,.135,top-h,.036,'#f3eee6',dir);
+          }
+        }
+        if(k>0&&k<baysN&&(k%6===3||k===1&&j===4)&&!(j===5&&k>=8&&k<=11)){
+          const pos=pt(u+.11,.247),lo=ground(...pos);
+          d.cyl(...pos,lo+.12,.073,top-lo+.21,'#d7cdc0',7);
+          for(let level=0;level<lv;level++)d.cyl(...pos,base+level*step+.14,.092,.052,steel,7);
+        }
+        if(k===baysN)continue;
+        if(j===5||j===4||j===3){
+          for(let level=0;level<lv;level++){
+            if(level===0&&j===5&&(k===9||k===10))continue;
+            const yy=base+step*(level+.275);
+            d.box(...pt(u+span*.5,.055),yy-.053,span*.687,.06,.164,'#cbc5bf',dir);
+            if(level===0&&k%4===1&&!(j===5&&k>=6&&k<=11)||level===1&&k%7===2||level>1&&(k*41+level*11+j)%71===0){
+              const unit=frame(...pt(u+.127,.32),dir);
+              d.box(...unit(0,0),yy+.23,.79,.55,.45,'#d2cfc6',dir);
+              d.box(...unit(-.1,.232),yy+.286,.466,.428,.018,'#77858a',dir);
+              for(let s of [-1,1])d.box(...unit(s*.30,0),yy+.18,.049,.052,.57,steel,dir);
+              for(let t=0;t<5;t++)d.box(...unit(-.1,.252),yy+.32+.09*t,.48,.018,.017,zinc,dir);
+            }
+          }
+        }
+      }
+      b.box(...pt(L*.5,.059),top-.34,L,.23,.32,cap,dir);
+    }
+    b.flat(p,top,'#adaba3',17);
+    b.walls(p,top,top+.51,brown);
+    ledge(b,p,top+.5,.09,.29,'#dbd3c8');
+    for(const [u,v,wide] of [[-8,4,7],[30,-8,9],[9,58,6]]){
+      const pos=F.at(u,v);
+      b.box(...pos,top,wide,2.51,5.2,'#d1bea7',a,13);
+      DMU.barrier(b.box(...pos,top+2.51,wide+.47,.19,5.74,cap,a),top+2.7);
+      for(let k=-2;k<=2;k++)d.box(...F.at(u+k*.7,v+2.63),top+.82,.51,.9,.11,steel,a);
+    }
+    // Entry glazing and the banner visible in the June 2025 fire-drill report.
+    const width=len(p[5],p[6])/8;
+    b.box(...cc(0,-.03),base,width,step,.17,'#182d32',a,18);
+    for(let s of [-1,1]){
+      b.box(...cc(s*(width*.5-.11),.106),base,.32,step,.38,brown,a,23);
+      for(const u of [.05,1.66,2.67,3.21]){
+        d.box(...cc(s*u,.098),base,.065,2.71,.126,metal,a);
+        if(u===1.66||u===.05){
+          const r=s*(u===.05?.14:1.75);
+          d.cyl(...cc(r,.239),base+.67,.018,.93,metal,6);
+          for(const h of [.79,1.51])d.box(...cc(r,.17),base+h,.026,.026,.14,metal,a);
+        }
+      }
+      for(const u of [.85,2.14,2.94])d.box(...cc(s*u,.073),base+.05,u===.85?1.51:u===2.14?.91:.51,2.54,.029,u===.85?'#253339':'#3d5051',a,18);
+    }
+    b.box(...cc(0,.106),base+2.655,6.52,.51,.145,'#1b5592',a);
+    plaque(...cc(0,.19),base+2.915,6.42,.443,a,'信仰坚定 驰而不息 做诚信立学的海大信息人',{bg:'#195990',weight:600});
+    b.box(...cc(0,.09),base+3.165,width,.62,.22,brown,a,23);
+    const glassY=base+3.72;
+    b.box(...cc(0,1.16),glassY,7.64,.062,2.34,'#789694',a,18);
+    // The underside is visible when looking up from the stairs.
+    const roofPlan=rect(...cc(0,1.16),7.64,2.34,a);
+    b.quad(...roofPlan.map(p=>XZ(p,glassY)),[0,-1,0],'#97a9a4',18);
+    for(let k=-3;k<=3;k++){
+      const u=k*1.22;
+      d.box(...cc(u,1.17),glassY-.087,.068,.088,2.38,'#a29c90',a);
+      d.beam(cc(u,.08),cc(u,1.66),glassY-.43,glassY-.08,.032,zinc);
+    }
+    passage(roofPlan,glassY-.13,glassY+.062);
+    b.box(...cc(0,1.15),y-.2,7.88,1,2.38,'#999993',a,14,'#bbb9b4');
+    for(let k=0;k<5;k++){
+      const cy=base-F.step*k,mid=F.landing+F.run*(k+.5);
+      b.box(...cc(0,mid),y-.13,7.88,cy-y+.13,F.run+.006,'#95938f',a,14,'#b6b7b5');
+      d.box(...cc(0,mid+.153),cy-.04,7.89,.043,.057,'#d0cfca',a);
+      d.box(...cc(0,mid+.07),cy+.002,7.86,.009,.027,steel,a);
+    }
+    const slope=(u,v,h)=>XZ(cc(u,v),h);
+    b.quad(slope(-14.5,.4,y+.01),slope(-14.5,2.34,y+.01),slope(-4.1,2.34,base),slope(-4.1,.4,base),[-.074,1,-.02],'#a2a2a0',17,1,4);
+    b.box(...cc(-3.99,1.37),y-.11,.23,.91,1.94,grey,a);
+    for(const v of [.4,2.34]){
+      b.quad(slope(-14.5,v,y-.14),slope(-4.1,v,y-.14),slope(-4.1,v,base),slope(-14.5,v,y+.01),[-sin(a),0,cos(a)],'#73777b');
+      for(let i=0;i<=8;i++){
+        const pos=cc(-14.5+i*1.3,v);
+        d.cyl(...pos,y+.1*i,.031,.96,metal,6);
+      }
+      for(let s of [.27,.56,.92])d.beam(cc(-14.5,v),cc(-4.1,v),y+s,base+s,s===.92?.038:.021,metal);
+      for(let j=0;j<4;j++){
+        const lo=-14.5+j*2.6;
+        DMU.barrier(rect(...cc(lo+1.3,v),2.6,.068,a),y+1.16+j*.2);
+      }
+    }
+    // Low tree wells, lamp columns and the backs of the information boards.
+    for(const v of [10.6,20.5,30.4,40.3]){
+      const pos=F.at(48.6,v),lo=ground(...pos);
+      const ring=oval(...pos,1.87,1.87,22),hole=oval(...pos,1.63,1.63,22);
+      b.walls(ring,lo-.29,lo+.42,'#a49b8c',14);
+      b.walls(hole,lo+.17,lo+.42,grey);
+      b.flat(ring,lo+.42,'#c3b9a6',16,[hole]);
+      b.flat(hole,lo+.17,'#634b38');
+      DMU.barrier(ring,lo+.42);
+      DMU.barrier(oval(...pos,.27),lo+5.3);
+    }
+    for(const v of [5.6,25.4,35.3]){
+      const h=F.at(46.86,v),lo=ground(...h);
+      DMU.barrier(b.box(...h,lo-.13,.19,3.87,.19,'#464038',a),lo+4.22);
+      b.box(...h,lo+3.45,.29,.61,.29,'#f5d595',a,19);
+      b.box(...h,lo+4.06,.32,.11,.32,'#493f37',a);
+      for(const k of [-.124,.124])for(const s of [-.124,.124])d.box(...F.at(46.86+k,v+s),lo+3.45,.036,.61,.036,darkRed,a);
+    }
+    for(const v of [13.65,16.1,18.55]){
+      const pos=F.at(46,v),lo=ground(...pos);
+      for(let s of [-1,1])d.box(...F.at(46,v+s*.85),lo-.16,.06,1.26,.06,zinc,a);
+      const q=[[-.46,-1.16,.83],[-.46,1.16,.83],[.46,1.16,1.39],[.46,-1.16,1.39]].map(([u,w,h])=>XZ(F.at(46+u,v+w),lo+h));
+      d.quad(...q,[-.54,.84,-.15],'#a4c7d4');
+      for(let k=0;k<4;k++)d.pole(q[k],q[(k+1)%4],.038,metal,5);
+      DMU.barrier(rect(...pos,.93,2.34,a),lo+1.43);
+    }
+  }
+
+  // The footprint changes depth over the path crossing Yinghua 4.
+  function yinghuaFour({p,y,top,lv},b,d){
+    const a=bearing(p[0],p[1]),at=frame(...p[0],a);
+    const x=i=>turn(-a,p[i][0]-p[0][0],p[i][1]-p[0][1])[0];
+    const cut=(i,u)=>along(p[i],p[(i+1)%p.length],(u-x(i))/(x((i+1)%p.length)-x(i)));
+    const l=21.1,r=44.2,A=cut(0,l),B=cut(2,r),C=cut(6,r),E=cut(6,l);
+    const parts=[[p[0],A,E,...p.slice(7)],[B,...p.slice(3,7),C]];
+    const soffit=y+.5+3*(top-y-.5)/lv,ochre='#cca680';
+    for(const part of parts){
+      DMU.barrier(part,soffit);
+      b.walls(part,y-1.23,y+.5,'#988475',14);
+      for(let i=0;i<part.length;i++){
+        const u=part[i],v=part[(i+1)%part.length],L=len(u,v);
+        const wall=i===1&&part===parts[0]||i===part.length-1&&part===parts[1];
+        const tint=i===0?'#eeeae3':ochre;
+        b.wall(u,v,y+.50,soffit,tint,wall?13:0,round(L/3.3),3,0,.86);
+      }
+    }
+    const over=[A,p[1],p[2],B,C,E];
+    passage(over,soffit,top+.64);
+    b.flat(over,soffit,'#bebbb4');
+    for(const u of [24.5,36.92,41.4]){
+      for(let v of [-1.31,-14.66]){
+        const q=at(u,v),h=ground(...q);
+        const pillar=b.box(...q,h-.18,.8,soffit-h+.18,.8,white,a);
+        DMU.barrier(pillar,soffit);
+        d.box(...q,h-.17,.92,.64,.92,grey,a,14);
+        d.box(...q,soffit-.53,1.07,.53,1.05,cream,a);
+      }
+    }
+    for(let v of [-2.65,-8,-13.35]){
+      b.box(...at(32.65,v),soffit-.32,r-l,.32,.5,cream,a);
+      for(let u of [28,39])d.box(...at(u,v),soffit-.39,1.45,.075,.24,'#fff2cb',a,19);
+    }
+    for(let i=0;i<p.length;i++){
+      const u=p[i],v=p[(i+1)%p.length],L=len(u,v),n=max(1,round(L/3.31));
+      const dir=bearing(u,v),front=i===0||i===2||i===6,pt=frame(...u,dir);
+      b.wall(u,v,soffit,top,front?white:ochre,i===1?13:0,n,lv-3,0,.94);
+      if(i===1)continue;
+      if(front){
+        for(let j=0;j<=n;j++)d.box(...pt(L*j/n,.062),soffit,.23,top-soffit,.24,white,dir);
+        b.strip(u,v,soffit-.18,.47,.44,white);
+      }
+    }
+    b.flat(p,top,'#b0a498',17);
+    b.walls(p,top,top+.53,'#c6ad9b');
+    ledge(b,p,top+.51,.13,.28,cream);
+    for(const q of parts)DMU.barrier(q,top+.64);
+    for(const u of [9,72]){
+      const pos=at(u,-7);
+      b.box(...pos,top,7.4,2.29,5,ochre,a,13);
+      DMU.barrier(b.box(...pos,top+2.29,7.78,.17,5.32,cream,a),top+2.46);
+    }
+  }
   function generic(){
     const all=new Map();
     for(const item of D.buildings){
       const {id,name,p,h,lv,t,y,top,xy:[cx,cz]}=item;
+      if(id===237584159){
+        const b=new Batch(),d=new Batch();
+        yinghuaFour(item,b,d);e.add(b);e.add(d,'solid',true,230);continue;
+      }
       if(omitted.includes(id)||t==='garden')continue;
       const size=e.mobile?165:370;
       const code=[Math.floor(cx/size),Math.floor(cz/size)].join(',');
       if(!all.has(code))all.set(code,[new Batch(),new Batch()]);
       const [b,detail]=all.get(code);
       if(id===219032081){yuanhang(item,b,detail);continue}
-      const dorm=t==='dorm',ying=name.startsWith('英华'),fifth=id===1450427822;
+      if(id===1450427822){yinghuaFive(item,b,detail);continue}
+      const dorm=t==='dorm',ying=name.startsWith('英华');
       const isWhite=name.startsWith('文华')||name.startsWith('海华')||name.startsWith('舟海');
       const palette=['#c9ad93','#d4c1af','#ad6853','#e1c9ad','#c19c85','#b19284'];
       const ix=Math.abs(Math.floor(cx*17+cz*11));
@@ -1588,14 +1922,14 @@ DMU.architecture=function(e){
         if(L<.02)continue;
         const n=[(q[1]-a[1])/L*sgn,(a[0]-q[0])/L*sgn];
         const dir=atan2(n[1],n[0])-PI/2,cc=along(a,q,.5);
-        const rating=fifth?(j===5?1000:0):id===1454637327?(j===0?1000:0):L*(.86+n[1]*.32);
+        const rating=id===1454637327?(j===0?1000:0):L*(.86+n[1]*.32);
         if(rating>score){score=rating;main={a,q,n,cc,dir,L}}
         const row=max(1,round(L/(dorm?3.42:3.78)));
         const endWall=dorm&&L<23.2&&(ying||Math.abs(n[0])>.54);
         const aboveGate=id===1454637327&&L<17;
         const m=L<1.9||endWall||aboveGate?13:win;
-        const tint=endWall?(ying?'#e2c9ab':'#d2c8b4'):dorm&&!fifth&&n[1]>.16?'#eeeae2':co;
-        const baseTint=fifth?'#d6b594':tint;
+        const tint=endWall?(ying?'#e2c9ab':'#d2c8b4'):dorm&&n[1]>.16?'#eeeae2':co;
+        const baseTint=tint;
         b.wall(a,q,plinth,top,baseTint,m,row,lv,(j*13+ix)%61,.85);
         if(dorm&&L>5){
           const alongFace=(u,v)=>turn(dir,u,v,...cc);
@@ -1686,7 +2020,7 @@ DMU.architecture=function(e){
       }
       if(main&&main.L>12&&h>5&&id!==1452502559){
         const {cc,dir:a,L}=main;
-        const door=frame(...cc,a),w=min(L*.62,fifth?10.4:terrace?14:7);
+        const door=frame(...cc,a),w=min(L*.62,terrace?14:7);
         if(id===1454637327){
           const p=door(0,1.37);
           b.box(...p,y+5.75,22,5.07,3.46,white,a,13);
@@ -1706,7 +2040,7 @@ DMU.architecture=function(e){
         passage(rect(...door(0,1.71),w+1.6,3.83,a),y+3.69,y+4.12);
         for(const s of [-1,1])DMU.barrier(rect(...door(s*(w*.5+.24),2.8),.41,.48,a),y+3.84);
         if(dorm&&name){
-          const label=fifth?'英华五公寓':name;
+          const label=name;
           b.box(...door(0,3.58),y+3.43,w+.47,.92,.22,'#125487',a);
           plaque(...door(0,3.72),y+3.93,Math.min(w,label.length*.84),.88,a,label,{shadow:true});
           for(const s of [-1,1])for(let k=0;k<3;k++)
@@ -2017,6 +2351,217 @@ DMU.details=function(e){
     for(let k=-1;k<=1;k++)b.box(...turn(a,0,k*.18,x,z),y+.5,2.23,.055,.156,'#ac7846',a);
     for(let k=0;k<3;k++)b.box(...turn(a,0,-.24,x,z),y+.69+k*.122,2.2,.098,.06,'#9e6440',a);
   }
+  function westStadium(b,r,loc,ang,y){
+    // Follow the mapped athletics parcel. Openings are estimates from the campus views.
+    const edge=D.pitches.find(([s,p])=>s==='multi;athletics'&&p[0][0]<0)[1].map(([x,z],i)=>
+      [x,z-(i===3?1.2:i===4?1.7:0)]);
+    DMU.westEdge=edge;
+    const concrete='#c4aca0',salmon='#d09a83',coping='#e0c8b6',iron='#354948',alloy='#b7c3c2';
+    const colors=['#159887','#128ac8','#f2cf50'];
+    const line=(a,b,u)=>along(a,b,u/len(a,b));
+    const near=new Batch(),fence=new Batch(),chairs=new Batch();
+    const piers=(q,a,gate)=>{
+      const h=ground(...q),w=gate?.66:.33,hi=gate?2.34:1.88;
+      const p=b.box(...q,h-.33,w,hi+.33,w,gate?salmon:concrete,a,14);
+      b.box(...q,h+hi-.15,w+.095,.15,w+.095,coping,a);
+      if(gate)b.box(...q,h+.35,w+.02,.096,w+.02,ivory,a);
+      barrier(p,h+hi);
+    };
+    function wall(start,end){
+      const L=len(start,end),n=Math.max(1,round(L/3.04));
+      const a=bearing(start,end);
+      for(let i=0;i<n;i++){
+        const p=along(start,end,i/n),q=along(start,end,(i+1)/n);
+        const lo=ground(...p),hi=ground(...q);
+        const face=[sin(a),0,-cos(a)];
+        // Both faces of the masonry sill follow the slope, including the south end.
+        for(let s of [-1,1]){
+          const A=turn(a,0,s*.125,...p),B=turn(a,0,s*.125,...q);
+          b.quad(XZ(A,lo-.29),XZ(B,hi-.29),XZ(B,hi+.41),XZ(A,lo+.41),face,salmon,14,2,1);
+        }
+        b.beam(p,q,lo+.42,hi+.42,.135,coping);
+        b.beam(p,q,lo+1.78,hi+1.78,.043,iron);
+        fence.beam(p,q,lo+.61,hi+.61,.034,iron);
+        fence.beam(p,q,lo+1.59,hi+1.59,.026,iron);
+        for(let k=0;k<16;k++){
+          const t=(k+.5)/16,at=along(p,q,t),h=lo*(1-t)+hi*t;
+          const A=turn(a,-.017,0,...at),B=turn(a,.017,0,...at);
+          fence.wall(A,B,h+.45,h+1.83,iron);
+        }
+        if(i)piers(p,a,false);
+        const sections=1+Math.floor(abs(hi-lo)/.16);
+        for(let j=0;j<sections;j++){
+          const center=along(p,q,(j+.5)/sections);
+          const top=lo+(hi-lo)*(j+(hi>lo?1:0))/sections+1.83;
+          barrier(rect(...center,L/n/sections+.012,.27,a),top);
+        }
+      }
+    }
+    const gates=[[7,8.8,6.4],[10,81.2,8.4],[17,8.1,8.1],[19,13.2,6.4]];
+    for(let i=0;i<edge.length;i++){
+      const start=edge[i],end=edge[(i+1)%edge.length],a=bearing(start,end);
+      piers(start,a,false);
+      const gate=gates.find(g=>g[0]===i);
+      if(!gate){wall(start,end);continue}
+      const [,mid,w]=gate;
+      const left=line(start,end,mid-w/2),right=line(start,end,mid+w/2);
+      wall(start,left);wall(right,end);
+      piers(left,a,true);piers(right,a,true);
+      // Folded rail leaves stop beside the jambs, clear of the walking route.
+      for(const [pos,s] of [[left,-1],[right,1]]){
+        const at=frame(...pos,a),h=ground(...pos);
+        for(const k of [.12,.96,1.69])r.box(...at(s*1.57,-.33),h+k,2.63,.073,.075,iron,a);
+        for(let k=0;k<14;k++)r.box(...at(s*(.26+k*.2),-.33),h+.1,.038,1.72,.038,iron,a);
+      }
+    }
+    // Rows share the same footprint as their collision volumes. Side aisles get half steps.
+    function stand(P,Q,depth,rows,rise,swatch,main=false){
+      const W=len(P,Q),dir=bearing(P,Q),step=depth/rows;
+      const pos=frame(...along(P,Q,.5),dir),aisle=main?1.36:.94;
+      const cc=colors[swatch]||'#b33d36';
+      const start=main?.32:.09,seat=main?.36:.27;
+      for(let k=0;k<rows;k++){
+        const v=(k+.5)*step,h=y+start+(k+1)*rise,w=W-aisle;
+        const center=pos(0,v),back=pos(0,v+.13);
+        const front=pos(0,v-step/2+.067);
+        const footprint=b.box(...center,y-.67,w,h-y+.67,step+.012,main?'#a88375':concrete,dir,16,coping);
+        b.box(...front,h-.052,w,.055,.15,'#eedcc4',dir);
+        barrier(footprint,h);
+        const base=b.box(...back,h+.022,w-.16,seat*.54,step*.53,cc,dir);
+        barrier(base,h+seat*.58);
+        const ends=[pos(-w/2+.08,v+.34*step),pos(w/2-.08,v+.34*step)];
+        chairs.wall(...ends,h+.115,h+seat+.1,cc,24,round((w-.16)/.50),1);
+        barrier(rect(...pos(0,v+.34*step),w-.16,.067,dir),h+seat+.1);
+        for(let side of [-1,1]){
+          for(let j=0;j<2;j++){
+            const dh=h-(1-j)*rise*.5;
+            const m=pos(side*(W*.5-aisle*.25),v+(j-.5)*step*.5);
+            b.box(...m,y-.68,aisle*.5,dh-y+.68,step*.51,salmon,dir,16,coping);
+          }
+          barrier(rect(...pos(side*(W*.5-aisle*.25),v),aisle*.5,step,dir),h);
+        }
+      }
+      const height=y+start+rows*rise;
+      const rear0=pos(-W/2,depth),rear1=pos(W/2,depth);
+      const wall=b.strip(rear0,rear1,height-.14,.32,.37,salmon);
+      barrier(wall,height+.23);
+      b.beam(rear0,rear1,height+1.06,height+1.06,.044,iron);
+      r.beam(rear0,rear1,height+.59,height+.59,.031,iron);
+      for(let i=0,n=round(W/1.28);i<=n;i++)r.cyl(...along(rear0,rear1,i/n),height+.18,.032,.89,iron,4);
+      barrier(rect(...pos(0,depth),W,.12,dir),height+1.1);
+    }
+    // Local +v on each section points outwards from the track.
+    const curve=(theta,s=-1)=>loc(49.45*cos(theta),42.5*s+49.45*sin(theta));
+    for(let k=0;k<8;k++){
+      const a=-2.22+k*2.22/8;
+      stand(curve(a+2.22/8),curve(a),4.26,6,.326,[0,0,1,1,2,2,0,1][k]);
+    }
+    stand(loc(49.45,-37.4),loc(49.45,-42.5),4.26,6,.326,1);
+    for(let k=0;k<6;k++){
+      const v=-26.3+k*68.8/6;
+      stand(loc(49.45,v+68.8/6),loc(49.45,v),4.26,6,.326,[1,1,2,2,0,0][k]);
+    }
+    for(let k=0;k<2;k++)stand(curve((k+1)*.23,1),curve(k*.23,1),4.26,6,.326,k?1:0);
+    for(let s of [-1,1])for(let k=0;k<3;k++){
+      const v=s*(17.75+10.7*(k+.5));
+      stand(loc(-50.82,v-5.35),loc(-50.82,v+5.35),14.62,17,.415,[0,2,1][k],true);
+    }
+    // Centre tribune, press bench and the wide stairs on each side.
+    stand(loc(-54.66,-13.8),loc(-54.66,13.8),10.78,12,.409,3,true);
+    for(let s of [-1,1]){
+      for(let k=0;k<31;k++){
+        const u=49.85+(k+.5)*.50,top=y+(k+1)*.2377;
+        b.box(...loc(-u,s*15.775),y-.56,.51,top-y+.56,3.94,salmon,ang,16,coping);
+      }
+      barrier(rect(...loc(-65.39,s*15.775),.14,3.94,ang),y+8.45);
+      b.box(...loc(-65.39,s*15.775),y+7.32,.14,1.13,3.94,salmon,ang);
+      for(let v of [14.03,17.54]){
+        for(let seg=0;seg<8;seg++){
+          const u=49.97+(seg+.5)*1.91;
+          barrier(rect(...loc(-u,s*v),1.91,.075,ang),y+1.15+(u+.955-49.85)*.4754);
+        }
+        for(let k=0;k<=8;k++){
+          const u=49.97+k*1.91;
+          r.cyl(...loc(-u,s*v),y+(u-49.85)*.4754,.039,1.17,alloy,6);
+        }
+        for(const dh of [.6,1.11])r.beam(loc(-49.97,s*v),loc(-65.25,s*v),y+dh,y+dh+7.26,.044,alloy);
+      }
+    }
+    for(let k=0;k<11;k++){
+      const u=49.76+(k+.5)*.44;
+      b.box(...loc(-u,0),y-.44,.451,.44+(k+1)*.177,27.64,'#bf7666',ang,16,'#d18f80');
+    }
+    barrier(b.box(...loc(-54.68,0),y+1.91,.37,.87,27.46,'#ac6657',ang,14),y+2.78);
+    b.box(...loc(-54.68,0),y+2.78,.52,.1,27.55,coping,ang);
+    for(let k=-9;k<=9;k++)r.box(...loc(-54.18,k*1.333),y+2.79,.75,.69,1.28,'#b54236',ang,16,'#c44738');
+    barrier(rect(...loc(-54.18,0),.75,25.3,ang),y+3.48);
+    const roofH=u=>y+13.65-(u-48.35)*.09;
+    const span=35.5;
+    for(let side of [0,1]){
+      const h=side?.16:0;
+      const corner=(u,z)=>XZ(loc(-u,z),roofH(u)+h);
+      b.quad(corner(48.35,-span/2),corner(48.35,span/2),corner(66.45,span/2),corner(66.45,-span/2),[side?-.09:.09,side?1:-1,0],side?'#2487bd':'#547889');
+    }
+    for(let u of [48.35,66.45])b.box(...loc(-u,0),roofH(u)-.17,.19,.34,span+.12,alloy,ang);
+    for(let v of [-17.72,-11.83,-5.92,0,5.92,11.83,17.72]){
+      for(let dh of [-.18,-1.13])b.beam(loc(-48.35,v),loc(-66.45,v),roofH(48.35)+dh,roofH(66.45)+dh,.093,alloy);
+      for(let k=0;k<16;k++){
+        const u=48.35+18.1*k/16,u1=u+18.1/16;
+        r.beam(loc(-u,v),loc(-u1,v),roofH(u)-(k%2?.18:1.13),roofH(u1)-(k%2?1.13:.18),.049,alloy);
+      }
+    }
+    for(let u of [48.47,65.6]){
+      b.box(...loc(-u,0),roofH(u)-1.21,.13,.14,span,alloy,ang);
+      for(let j=0;j<36;j++){
+        const v=-17.75+span*j/36;
+        r.beam(loc(-u,v),loc(-u,v+span/36),roofH(u)-(j%2?.18:1.13),roofH(u)-(j%2?1.13:.18),.047,silver);
+      }
+    }
+    for(let v of [-13.7,-4.56,4.56,13.7])for(let u of [55.51,65.29]){
+      const pt=loc(-u,v);
+      b.cyl(...pt,y,.324,roofH(u)-y-.15,'#1874a4',10);
+      barrier(oval(...pt,.33,.33,10),roofH(u));
+    }
+    for(let i=0;i<8;i++){
+      const u=48.35+(i+.5)*18.1/8;
+      DMU.passage(rect(...loc(-u,0),18.1/8,span,ang),roofH(u)-1.32,roofH(u)+.26);
+    }
+    for(const [u,v] of [[-48.5,-51.5],[-48.5,54],[45.48,71.36],[45.48,-71.36]]){
+      const pos=loc(u,v),a=bearing(pos,loc(0,0));
+      const h=ground(...pos);
+      b.cyl(...pos,h-.19,.39,27.2,'#8c9496',10,.168);
+      b.cyl(...pos,h-.12,.55,.91,'#9b9c97',10);
+      barrier(oval(...pos,.55,.55,10),h+.8);
+      barrier(oval(...pos,.34,.34,10),h+27);
+      const top=frame(...pos,a);
+      for(let k=-2;k<=2;k++)for(let j=0;j<3;j++){
+        b.box(...top(j*.12,k*.77),h+25.18+j*.76,.51,.69,.73,'#636e72',a);
+        b.box(...top(j*.12+.26,k*.77),h+25.26+j*.76,.042,.54,.59,'#fff1c8',a,19);
+      }
+      DMU.passage(rect(...top(.12,0),.8,3.82,a),h+25.18,h+27.4);
+      for(let k of [-.67,.67])r.box(...top(k,0),h+24.89,.058,.083,4.42,alloy,a);
+    }
+    // Training goals stand on the touchlines, with the open face toward the pitch.
+    for(let s of [-1,1])for(let t of [-1,1]){
+      const v=29*t;
+      for(let k of [-1,1]){
+        const q=loc(s*33.68,v+k*2.5);
+        b.cyl(...q,y,.053,1.94,ivory,6);
+        b.beam(q,loc(s*34.91,v+k*2.5),y+1.92,y+.06,.037,ivory);
+        barrier(oval(...q,.056,.056,6),y+1.94);
+      }
+      const bar=b.box(...loc(s*33.68,v),y+1.89,.092,.092,5.11,ivory,ang);
+      DMU.passage(bar,y+1.89,y+1.982);
+      for(let i=0;i<=19;i++){
+        const z=v+(i/19-.5)*5;
+        near.beam(loc(s*33.68,z),loc(s*34.91,z),y+1.91,y+.07,.009,silver);
+      }
+    }
+    e.add(near,'solid',false,110);
+    e.add(fence,'solid',false,275);
+    e.add(chairs,'solid',false,375);
+  }
+
   function games(){
     for(const [x,z,ang,y]of D.stadiums){
       const loc=frame(x,z,ang),b=area(x,z),r=area(x,z,350),side=x<0?-1:1;
@@ -2029,6 +2574,12 @@ DMU.details=function(e){
         }
         b.box(...goal,y+2.42,7.44,.12,.12,ivory,ang);
         for(let k=-3.6;k<=3.65;k+=.24)r.pole(XZ(loc(k,52*s),y+2.42),XZ(loc(k,54.08*s),y+.13),.009,ivory,3);
+        if(x<0){
+          for(let k of [-1,1])barrier(oval(...loc(k*3.66,52*s),.08,.08,6),y+2.47);
+          DMU.passage(rect(...goal,7.44,.12,ang),y+2.42,y+2.54);
+          for(let k=1;k<11;k++)r.box(...loc(0,s*(52+k*.185)),y+2.42-k*.205,7.32,.015,.018,ivory,ang);
+          continue;
+        }
         for(let j=-2;j<=2;j++){
           const p=loc(s*49.26,18.9*j);
           b.cyl(...p,y-.82,.209,16.84,silver,7,.12);
@@ -2036,24 +2587,15 @@ DMU.details=function(e){
           for(let t=-1;t<2;t++)b.box(...loc(s*49.04,18.9*j+t*.78),y+15.44,.24,.66,.61,'#fff1c7',ang,19);
         }
       }
+      if(x<0){westStadium(b,r,loc,ang,y);continue}
       for(let j=0;j<11;j++){
-        const w=x<0?105:87;
+        const w=87;
         const q=loc((48.5+j*1.03)*side,0);
         b.box(...q,y-.8,1.1,1.24+j*.425,w,'#b5b3aa',ang);
         for(let t=0;t<7;t++){
-          const color=x<0?['#287abe','#3383b8','#f1ba39','#49a248','#f1ba39','#3383b8','#287abe'][t]:['#bc5136','#be6e43','#b34d37','#869db2'][j%4];
+          const color=['#bc5136','#be6e43','#b34d37','#869db2'][j%4];
           b.box(...loc((48.5+j*1.03)*side,(t-3)*w/7),y+.43+j*.425,.68,.39,w/7-1.57,color,ang);
         }
-      }
-      if(x<0){
-        for(let i=-3;i<=3;i++){
-          const u=loc(side*59.5,i*13.25),q=loc(side*43.9,i*13.25);
-          b.cyl(...u,y-.57,.212,12.08,silver,8);
-          b.pole(XZ(u,y+10.24),XZ(q,y+12.48),.145,silver);
-          b.pole(XZ(u,y+7.34),XZ(q,y+12.48),.115,silver);
-        }
-        for(let j=0;j<13;j++)b.box(...loc(side*(44+j*1.38),0),y+12.53-j*.15,1.41,.17,89,j%3?'#3d88b7':'#2f6c9e',ang);
-          DMU.passage(rect(...loc(side*52.3,0),17.9,89,ang),y+10.7,y+12.7);
       }
       barrier(rect(...loc(side*53,0),10,93,ang),y+5.1);
     }
@@ -2092,6 +2634,7 @@ DMU.details=function(e){
   function street(){
     const lamps=[];
     for(const [x,z,a]of D.lamps){
+      if(Math.hypot(x+257,z+10)<4.5)continue;
       if(Math.abs(x)>880||Math.abs(z)>525||water(x,z)||obstacleHeight(x,z)||lamps.some(p=>Math.hypot(p[0]-x,p[1]-z)<16))continue;
       if(!inside(x,z,D.campus)&&rand()>.4)continue;
       lamps.push([x,z,a]);
@@ -2162,7 +2705,10 @@ DMU.atlas=function(app){
       city.view=[-114,32,57+sign*6,-132,16,57+sign*69,58];
       city.keys+=' 架空通道';
     }
-    if(b.id===1450427822)city.keys+=' 英华五 英华5 宿舍';
+    if(b.id===1450427822){
+      city.keys+=' 英华五 英华5 英华五公寓 宿舍';
+      Object.assign(city,byId.b1450427822);
+    }
     if(b.id===219032081){
       city.keys+=' 远航楼一区 远航楼二区';
       city.walk=[382,12,380,-39,.16];city.view=[417,51,51,381,15,-62,49];
@@ -3241,7 +3787,7 @@ DMU.start=function(e){
     const cards=document.querySelectorAll('.guidegrid article');
     cards[0].querySelector('p').textContent='兼容模式使用预先渲染的校园俯瞰图。在校园地图中选择地点，用滚轮或双指缩放。';
     cards[1].querySelector('h3').textContent='360° 环视';
-    cards[1].querySelector('p').textContent='拖动环顾四周，可切换十个固定机位。自由步行需要支持 WebGL 2 的浏览器与图形设备。';
+    cards[1].querySelector('p').textContent='拖动环顾四周，可在地图里切换固定机位。自由步行需要支持 WebGL 2 的浏览器与图形设备。';
     for(const [id,label] of [['ascend','抬头'],['descend','低头']]){
       $(id).querySelector('span').textContent=label;
       $(id).setAttribute('aria-label',label);$(id).title=label;
@@ -3256,7 +3802,9 @@ DMU.start=function(e){
     const key=location.hash.slice(1);
     const dest=(Object.prototype.hasOwnProperty.call(byId,key)&&byId[key])||map.buildings.find(b=>b.id===key)||byId.ring;
     const params=new URLSearchParams(location.search);
-    jump(dest,params.has('walk')||(inWeChat&&!params.has('fly')&&!key),0);
+    const walking=params.has('walk')||(inWeChat&&!params.has('fly')&&!key);
+    if(!e)panorama=walking;
+    jump(dest,walking,0);
     paint(performance.now(),true);
   }
   openLocation();

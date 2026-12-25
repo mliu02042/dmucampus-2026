@@ -40,6 +40,26 @@ const DMU = (() => {
     return new Uint16Array(bytes.buffer);
   };
   const elev=decode(D.elevation),hills=decode(D.hills);
+  // Local frame shared by the courtyard paving, entrance mesh and walking surface.
+  const fifthWing=D.buildings.find(b=>b.id===1450427822).p;
+  const fifth={
+    a:bearing(fifthWing[5],fifthWing[6]),center:len(fifthWing[5],fifthWing[6])*10/16,
+    grade:14.6,step:.16,run:.34,landing:2.34,
+    at(u,v){return turn(this.a,u,v,...fifthWing[5])},
+    uv(x,z){return turn(-this.a,x-fifthWing[5][0],z-fifthWing[5][1])},
+    rise(u,v){
+      if(v<0||v>this.landing+5*this.run)return 0;
+      if(abs(u)<=3.94)return this.step*clamp(5-(v-this.landing)/this.run,0,5);
+      if(u<0&&v>=.40&&v<=2.34)return this.step*5*clamp((u+14.5)/10.4);
+      return 0;
+    }
+  };
+  // Grade just the hardstanding. Keep the sloping roads beyond its edges.
+  for(let j=143;j<181;j++)for(let i=101;i<131;i++){
+    const [u,v]=fifth.uv(i*4-1024,j*4-768),k=j*513+i;
+    const f=clamp(min(u+15,66-u,v+14,51-v)/10);
+    elev[k]=round(mix(elev[k],fifth.grade*100,f*f*(3-2*f)));
+  }
   const ground=(x,z)=>{
     const u=clamp((x+1024)*.25,0,511.999),v=clamp((z+768)*.25,0,383.999),i=floor(u),j=floor(v),k=j*513+i;
     const a=u-i,b=v-j;
@@ -84,7 +104,7 @@ const DMU = (() => {
     for(const q of passages)if(covers(q,x,z,pad))y=max(y,q.top);
     return y+2;
   }
-  const omitted=[161142107,161142108,161142400,1409995956,219032056];
+  const omitted=[237584159,161142107,161142108,161142400,1409995956,219032056];
   const library={c:[4.1,183.8],ang:.586};
   for(const b of D.buildings) {
     if(b.id===1409995956){b.h=23.9;b.lv=4}
@@ -133,6 +153,13 @@ const DMU = (() => {
     if(y<max(ground(x,z),obstacleHeight(x,z,pad))+.3)return true;
     return passages.some(q=>y>q.soffit-.24&&y<q.top+.3&&covers(q,x,z,pad));
   }
+  function tribune(x,z){
+    const [u,v]=turn(.034,x+315,z-24);
+    if(abs(v)>17.75||u> -49.72||u< -65.4)return 0;
+    if(abs(v)>13.8)return 8+.2377*clamp((-u-49.85)/.5+.5,0,31);
+    if(u>=-54.51)return 8+.177*clamp((-u-49.76)/.44+.5,0,11);
+    return 0;
+  }
   const eyeLevel=(x,z)=>{
     let y=max(ground(x,z),onBridge(x,z)?4.97:0);
     if(x>-45&&x<108&&z>75&&z<200){
@@ -141,6 +168,12 @@ const DMU = (() => {
     }
     if(abs(x-163)<12.9&&z>25&&z<28.51)y=max(y,7.4-.15*clamp((z-25.41)/.43,0,7));
     if(x>375&&x<392&&z>-46&&z<-39)y=max(y,11.19-.15*clamp((z+42.62+(x-383)*.056)/.37,0,7));
+    if(x>-383&&x<-360&&z>3&&z<48)y=max(y,tribune(x,z));
+    if(x>-582&&x<-530&&z>-155&&z<-120){
+      const [u,v]=fifth.uv(x,z);
+      const rise=fifth.rise(u-fifth.center,v);
+      if(rise>0)y=max(y,fifth.grade+rise);
+    }
     return y+1.72;
   };
   function safePoint(x,z,preferRoad=false){
@@ -237,5 +270,5 @@ const DMU = (() => {
       g.setIndex(this.idx);g.computeBoundingSphere();return g;
     }
   }
-  return {D,T,cos,sin,sqrt,hypot,abs,max,min,PI,TAU,atan2,floor,round,clamp,mix,turn,bearing,len,along,arc,oval,rect,between,winding,inside,nearLine,rand,pick,ground,hills,elev,bounds,onBridge,water,canWalk,safePoint,eyeLevel,obstacleHeight,barrier,passage,ceiling,airFloor,flightBounds,openAir,cameraBlocked,library,omitted,color,shade,XZ,tris,Batch};
+  return {D,T,cos,sin,sqrt,hypot,abs,max,min,PI,TAU,atan2,floor,round,clamp,mix,turn,bearing,len,along,arc,oval,rect,between,winding,inside,nearLine,rand,pick,ground,hills,elev,bounds,onBridge,water,canWalk,safePoint,eyeLevel,obstacleHeight,barrier,passage,ceiling,airFloor,flightBounds,openAir,cameraBlocked,library,fifth,omitted,color,shade,XZ,tris,Batch};
 })();

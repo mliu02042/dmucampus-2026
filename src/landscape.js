@@ -81,11 +81,19 @@ DMU.forest=function(e){
       courtyard.push([...turn(i*PI/2,u,v,-127,57),w,h,0,i*31+u]);
     }
   }
+  for(const [u,v,w,h,seed] of [[48.6,10.6,8.8,11.3,36],[48.6,20.5,9.8,12.4,53],[48.6,30.4,9.7,12,14],[48.6,40.3,8,11.5,26]]){
+    courtyard.push([...DMU.fifth.at(u,v),w,h,0,seed]);
+  }
   const trees=D.trees.filter(([x,z])=>hypot(x+127,z-57)>36&&!(x>370&&x<402&&z>-13&&z<24));
   for(const [x,z,w,h,k,seed] of trees.concat(courtyard)){
     const [u,v]=turn(-DMU.library.ang,x-DMU.library.c[0],z-DMU.library.c[1]);
     if(v<-49&&v>-107&&Math.abs(u)<56&&h!==8.4)continue;
     if(Math.abs(x+132)<8&&Math.abs(z-57)>43&&Math.abs(z-57)<91)continue;
+    if(hypot(x+360.3,z+68.5)<4.6)continue;
+    if(x>-610&&x<-517&&z>-161&&z<-85){
+      const [s,t]=DMU.fifth.uv(x,z);
+      if(s>=0&&s<47&&t>=0&&t<47)continue;
+    }
     const id=[Math.floor(x/320),Math.floor(z/320)].join('_');
     if(!chunks.has(id))chunks.set(id,new Batch());
     const b=chunks.get(id);

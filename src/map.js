@@ -21,7 +21,10 @@ DMU.atlas=function(app){
       city.view=[-114,32,57+sign*6,-132,16,57+sign*69,58];
       city.keys+=' 架空通道';
     }
-    if(b.id===1450427822)city.keys+=' 英华五 英华5 宿舍';
+    if(b.id===1450427822){
+      city.keys+=' 英华五 英华5 英华五公寓 宿舍';
+      Object.assign(city,byId.b1450427822);
+    }
     if(b.id===219032081){
       city.keys+=' 远航楼一区 远航楼二区';
       city.walk=[382,12,380,-39,.16];city.view=[417,51,51,381,15,-62,49];

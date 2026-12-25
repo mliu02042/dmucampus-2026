@@ -58,7 +58,7 @@ DMU.Engine=(()=>{
   float shadeAt(vec3 pos,vec3 n){
     vec3 p=(solarMatrix*vec4(pos+n*.066,1.)).xyz*.5+.5;
     if(p.x<=.001||p.x>=.999||p.y<=.001||p.y>=.999||p.z>=1.0)return 1.0;
-    float z=p.z-(.000040+.000135*(1.-abs(dot(n,sun))))*(4096./depthSize);
+    float z=p.z-(.000047+.000175*(1.-abs(dot(n,sun))))*(4096./depthSize);
     vec2 p0=p.xy*depthSize-.5,f=fract(p0),u=(floor(p0)+.5)/depthSize;
     vec2 k=vec2(1./depthSize,0.);
     float a=mix(sampleShadow(u,z),sampleShadow(u+k.xy,z),f.x);
@@ -112,6 +112,47 @@ DMU.Engine=(()=>{
       albedo*=1.-.124*grout*(1.-smoothstep(42.,185.,dist));
     }else if(matID>17.5&&matID<18.5){
       spec=.93;
+    }else if(matID>19.5&&matID<23.5){
+      // Each dorm bay has a recessed, three-part window with a transom.
+      // Grey infill starts above the first two floors, with a pale band every other floor.
+      vec2 q=fract(fuv);
+      vec2 t=abs(q-.5);
+      float aa=clamp(fwidth(fuv.x)+fwidth(fuv.y),.0007,.08);
+      vec2 joints=abs(fract(fuv*vec2(3.,4.))-.5);
+      float seam=smoothstep(.489-aa*.46,.497,max(joints.x,joints.y));
+      albedo*=.971+.048*hash21(floor(fuv*vec2(3.,4.)))+.037*(noise2(world.xy*19.+world.zy*13.)-.5);
+      albedo*=1.-.23*seam*(1.-smoothstep(21.,94.,dist));
+      if(matID<22.5){
+        vec2 extent=vec2(.333,.252);
+        vec2 pc=vec2(t.x,abs(q.y-.473));
+        float windowMask=1.-smoothstep(.0,.36*aa,max(pc.x-extent.x,pc.y-extent.y));
+        if(matID>20.5&&t.x<.348){
+          float band=step(.725,q.y)+step(q.y,.221);
+          vec3 infill=q.y>.72?vec3(.557,.563,.59):matID>21.5?vec3(.936,.927,.898):baseColor;
+          albedo=mix(albedo,infill*(.963+.038*noise2(world.xy*16.+world.zy*14.)),band);
+        }
+        vec2 cell=floor(fuv);
+        float k=hash21(cell+vec2(36.,8.));
+        float rv=hash21(cell+13.2);
+        float border=min(extent.x-pc.x,extent.y-pc.y);
+        float mullion=min(abs(t.x-.184),abs(q.y-.383));
+        float frame=1.-smoothstep(.004,.008+aa*.51,min(mullion,border*.62));
+        float rail=1.-smoothstep(.001,.004+aa*.27,abs(q.y-.718));
+        float closed=step(.31,rv)*step(.475-.32*rv,abs(q.x-.43-.15*k))*step(.384,q.y);
+        vec3 pane=mix(vec3(.115,.172,.216),vec3(.26,.33,.36),k);
+        pane=mix(pane,mix(vec3(.61,.61,.57),vec3(.44,.53,.64),k)*(.88+.12*sin(139.*q.x)),closed);
+        pane*=.61+.39*smoothstep(0.,.039,border);
+        if(k>.665)extra+=dusk*windowMask*vec3(1.,.77,.49)*(.29+.34*rv)*(1.-frame);
+        pane=mix(pane,vec3(.845,.841,.804),max(frame,rail));
+        spec=windowMask*(1.-frame)*(.89-.43*closed);
+        albedo=mix(albedo,pane,windowMask);
+        albedo*=1.-.21*(1.-smoothstep(.0,.02,abs(border+.005)))*(1.-windowMask);
+      }
+    }else if(matID>23.5&&matID<24.5){
+      vec2 p=abs(fract(fuv)-.5)*2.;
+      float k=1.-smoothstep(.58,1.,fwidth(fuv.x));
+      if(k>.5&&(p.x>.943||length(vec2(p.x,max(0.,p.y-.4)))>1.016))discard;
+      albedo*=1.+k*(.13-.32*p.x*p.x-.19*fuv.y+.09*hash21(floor(fuv)));
     }else if(matID>18.5){
       extra+=baseColor*(.34+dusk*1.66);
     }
@@ -137,10 +178,17 @@ DMU.Engine=(()=>{
     vec2 uv=mat2(cs,-sn,sn,cs)*local;
     vec2 p=abs(uv);
     float curve=length(vec2(p.x,max(0.,p.y-42.5)));
-    if(curve>48.)return old;
+    if(curve>(orientation<-.5?48.:55.3))return old;
+    if(curve>48.){
+      float rim=abs(curve-48.18);
+      vec3 strip=vec3(.395,.521,.426)*(.97+.046*noise2(uv*6.));
+      return mix(strip,vec3(.827,.803,.744),.83*(1.-smoothstep(.041,.11,rim)));
+    }
     float ink=0.;
     float grit=hash21(floor(world.xz*110.))-.5;
     vec3 turf=vec3(.628,.256,.184)+grit*.065;
+    bool westField=orientation>-.5;
+    if(westField)turf=vec3(.72,.357,.246)+grit*.054;
     float blur=1.-smoothstep(30.,335.,dist);
     if(curve>=36.35&&curve<46.48){
       float lane=(curve-36.5)/1.22;
@@ -156,6 +204,11 @@ DMU.Engine=(()=>{
     if(p.x<=34.&&p.y<=52.5){
       float stripe=step(10.4,mod(uv.y+52.,20.8));
       turf=vec3(.235,.476,.208)+vec3(.045,.047,.022)*stripe;
+      if(westField){
+        stripe=step(5.2,mod(uv.y+52.,10.4));
+        turf=vec3(.221,.435,.138)+vec3(.102,.105,.031)*stripe;
+        turf+=.016*vec3(1.,.68,.53)*noise2(uv*vec2(1.4,28.));
+      }
       turf+=grit*.059+(noise2(uv*.61)-.5)*.042;
       ink=max(ink,paint(max(p.x-33.51,p.y-52.),.086));
       ink=max(ink,paint(uv.y,.065));
@@ -211,8 +264,34 @@ DMU.Engine=(()=>{
         c=mix(c,apron?vec3(.44,.219,.19):vec3(.34,.28,.257),1.-smoothstep(width-.05,width+.04,border));
       }
     }
+    if(world.x< -516.&&world.x> -613.&&world.z< -74.&&world.z> -161.){
+      vec2 p=mat2(.96428,-.26491,.26491,.96428)*(world.xz-vec2(-582.39,-152.01));
+      if(p.x>-.5&&p.x<56.&&p.y>-.5&&p.y<48.){
+        float grit=(hash21(floor(p*109.))-.5)*(1.-smoothstep(6.,64.,dist));
+        float joint=min(abs(p.y-4.7),abs(p.x-45.4));
+        vec3 pavement=vec3(.525,.516,.509)*(.94+.063*noise2(p*.5)+.097*grit+.049*noise2(p*4.));
+        if(p.x>45.4&&p.x<52.2&&p.y>7.)pavement=vec3(.63,.617,.589)*(.87+.079*dt+.09*grit);
+        if(joint<.092)pavement*=.64+.18*step(.5,fract((p.x+p.y)*9.));
+        c=pavement*(.74+.26*smoothstep(0.,1.62,min(p.x,p.y)));
+      }
+    }
     vec2 west=world.xz-vec2(-315.,24.),east=world.xz-vec2(16.,-229.);
-    if(dot(west,west)<8600.)c=stadium(c,west,-.034,dist);
+    if(dot(west,west)<9900.)c=stadium(c,west,-.034,dist);
+    if(west.x> -90.&&west.x<75.&&abs(west.y)<111.){
+      vec2 pitch=mat2(.999422,.033993,-.033993,.999422)*west;
+      vec2 south=world.xz-vec2(-283.41,111.87);
+      float distGate=abs(dot(south,vec2(.84327,-.53749)));
+      float forward=dot(south,vec2(.53749,.84327));
+      bool atEntry=(pitch.x>48.1&&pitch.x<61.&&abs(pitch.y+32.)<3.93)||
+        (pitch.y< -75.&&pitch.y> -107.&&abs(pitch.x+42.14)<3.65)||
+        (pitch.x< -50.&&pitch.x> -80.&&abs(pitch.y+54.55)<2.95)||
+        (forward> -5.1&&forward<16.8&&distGate<2.88);
+      if(atEntry){
+        vec2 f=fract(pitch*vec2(1.25,2.5));
+        float joints=smoothstep(.46,.495,max(abs(f.x-.5),abs(f.y-.5)));
+        c=vec3(.677,.656,.617)*(.88+.13*dt+.071*noise2(pitch*4.)-.16*joints*(1.-smoothstep(6.,44.,dist)));
+      }
+    }
     if(dot(east,east)<8600.)c=stadium(c,east,-1.216,dist);
     vec3 N=normalize(face);
     float ndl=max(0.,dot(N,sun));float sh=shadeAt(world,N);

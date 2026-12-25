@@ -776,7 +776,7 @@ DMU.start=function(e){
     const cards=document.querySelectorAll('.guidegrid article');
     cards[0].querySelector('p').textContent='兼容模式使用预先渲染的校园俯瞰图。在校园地图中选择地点，用滚轮或双指缩放。';
     cards[1].querySelector('h3').textContent='360° 环视';
-    cards[1].querySelector('p').textContent='拖动环顾四周，可切换十个固定机位。自由步行需要支持 WebGL 2 的浏览器与图形设备。';
+    cards[1].querySelector('p').textContent='拖动环顾四周，可在地图里切换固定机位。自由步行需要支持 WebGL 2 的浏览器与图形设备。';
     for(const [id,label] of [['ascend','抬头'],['descend','低头']]){
       $(id).querySelector('span').textContent=label;
       $(id).setAttribute('aria-label',label);$(id).title=label;
@@ -791,7 +791,9 @@ DMU.start=function(e){
     const key=location.hash.slice(1);
     const dest=(Object.prototype.hasOwnProperty.call(byId,key)&&byId[key])||map.buildings.find(b=>b.id===key)||byId.ring;
     const params=new URLSearchParams(location.search);
-    jump(dest,params.has('walk')||(inWeChat&&!params.has('fly')&&!key),0);
+    const walking=params.has('walk')||(inWeChat&&!params.has('fly')&&!key);
+    if(!e)panorama=walking;
+    jump(dest,walking,0);
     paint(performance.now(),true);
   }
   openLocation();

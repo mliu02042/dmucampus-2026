@@ -589,17 +589,225 @@ DMU.architecture=function(e){
       D.trees.push([x,z,5.9,8.2,0,Math.floor(x*.7)]);
     }
   }
+  // The west dormitory's three wings follow the footprint and its inner faces.
+  function yinghuaFive({p,lv,top},b,d){
+    const F=DMU.fifth,a=F.a,y=F.grade,base=y+5*F.step;
+    const brown='#d2b092',cap='#c5b4a6',metal='#d1d1ca';
+    const step=(top-base)/lv,cc=(u,v)=>F.at(F.center+u,v);
+    const wallLow=min(...p.map(s=>ground(...s)),y)-.95;
+    b.walls(p,wallLow,base,'#887d77',14,2.6,1,.8);
+    const bays=[25,13,6,8,14,16,5,21];
+    for(let j=0;j<p.length;j++){
+      const l=p[j],r=p[(j+1)%p.length],L=len(l,r),dir=bearing(l,r),pt=frame(...l,dir);
+      const baysN=bays[j],span=L/baysN,side=j===2||j===6;
+      const wall=(start,end,lo,hi,m,rows,offset=0)=>{
+        const A=pt(span*start,0),B=pt(span*end,0);
+        b.wall(A,B,lo,hi,brown,m,end-start,rows,offset+j*31+start,.96);
+      };
+      // Tan plinth and first two storeys. Leave a two-bay opening at the entrance.
+      if(j===5){
+        wall(0,9,base,base+step*2,20,2);
+        wall(11,16,base,base+step*2,20,2);
+        wall(9,11,base+step,base+step*2,20,1);
+      }else wall(0,baysN,base,base+2*step,20,2);
+      const first=side?0:j===3?2:j===1?3:j===7?2:0;
+      const last=side?0:j===5?baysN-2:j===0?baysN-3:baysN;
+      for(let level=2;level<lv;level++){
+        const h=base+level*step;
+        if(first)wall(0,first,h,h+step,20,1,level*37);
+        if(last>first)wall(first,last,h,h+step,level%2?22:21,1,level*37);
+        if(last<baysN)wall(last,baysN,h,h+step,20,1,level*37);
+      }
+      for(let k=0;k<=baysN;k++){
+        const u=span*k;
+        if(k>first&&k<last){
+          const h=base+step*2;
+          b.box(...pt(u,.058),h,.94,top-h,.164,'#caa789',dir,23,brown,1,lv-2);
+          if((k+1)%3!==0){
+            for(let s of [-1,1])d.box(...pt(u+s*.422,.149),h,.135,top-h,.036,'#f3eee6',dir);
+          }
+        }
+        if(k>0&&k<baysN&&(k%6===3||k===1&&j===4)&&!(j===5&&k>=8&&k<=11)){
+          const pos=pt(u+.11,.247),lo=ground(...pos);
+          d.cyl(...pos,lo+.12,.073,top-lo+.21,'#d7cdc0',7);
+          for(let level=0;level<lv;level++)d.cyl(...pos,base+level*step+.14,.092,.052,steel,7);
+        }
+        if(k===baysN)continue;
+        if(j===5||j===4||j===3){
+          for(let level=0;level<lv;level++){
+            if(level===0&&j===5&&(k===9||k===10))continue;
+            const yy=base+step*(level+.275);
+            d.box(...pt(u+span*.5,.055),yy-.053,span*.687,.06,.164,'#cbc5bf',dir);
+            if(level===0&&k%4===1&&!(j===5&&k>=6&&k<=11)||level===1&&k%7===2||level>1&&(k*41+level*11+j)%71===0){
+              const unit=frame(...pt(u+.127,.32),dir);
+              d.box(...unit(0,0),yy+.23,.79,.55,.45,'#d2cfc6',dir);
+              d.box(...unit(-.1,.232),yy+.286,.466,.428,.018,'#77858a',dir);
+              for(let s of [-1,1])d.box(...unit(s*.30,0),yy+.18,.049,.052,.57,steel,dir);
+              for(let t=0;t<5;t++)d.box(...unit(-.1,.252),yy+.32+.09*t,.48,.018,.017,zinc,dir);
+            }
+          }
+        }
+      }
+      b.box(...pt(L*.5,.059),top-.34,L,.23,.32,cap,dir);
+    }
+    b.flat(p,top,'#adaba3',17);
+    b.walls(p,top,top+.51,brown);
+    ledge(b,p,top+.5,.09,.29,'#dbd3c8');
+    for(const [u,v,wide] of [[-8,4,7],[30,-8,9],[9,58,6]]){
+      const pos=F.at(u,v);
+      b.box(...pos,top,wide,2.51,5.2,'#d1bea7',a,13);
+      DMU.barrier(b.box(...pos,top+2.51,wide+.47,.19,5.74,cap,a),top+2.7);
+      for(let k=-2;k<=2;k++)d.box(...F.at(u+k*.7,v+2.63),top+.82,.51,.9,.11,steel,a);
+    }
+    // Entry glazing and the banner visible in the June 2025 fire-drill report.
+    const width=len(p[5],p[6])/8;
+    b.box(...cc(0,-.03),base,width,step,.17,'#182d32',a,18);
+    for(let s of [-1,1]){
+      b.box(...cc(s*(width*.5-.11),.106),base,.32,step,.38,brown,a,23);
+      for(const u of [.05,1.66,2.67,3.21]){
+        d.box(...cc(s*u,.098),base,.065,2.71,.126,metal,a);
+        if(u===1.66||u===.05){
+          const r=s*(u===.05?.14:1.75);
+          d.cyl(...cc(r,.239),base+.67,.018,.93,metal,6);
+          for(const h of [.79,1.51])d.box(...cc(r,.17),base+h,.026,.026,.14,metal,a);
+        }
+      }
+      for(const u of [.85,2.14,2.94])d.box(...cc(s*u,.073),base+.05,u===.85?1.51:u===2.14?.91:.51,2.54,.029,u===.85?'#253339':'#3d5051',a,18);
+    }
+    b.box(...cc(0,.106),base+2.655,6.52,.51,.145,'#1b5592',a);
+    plaque(...cc(0,.19),base+2.915,6.42,.443,a,'信仰坚定 驰而不息 做诚信立学的海大信息人',{bg:'#195990',weight:600});
+    b.box(...cc(0,.09),base+3.165,width,.62,.22,brown,a,23);
+    const glassY=base+3.72;
+    b.box(...cc(0,1.16),glassY,7.64,.062,2.34,'#789694',a,18);
+    // The underside is visible when looking up from the stairs.
+    const roofPlan=rect(...cc(0,1.16),7.64,2.34,a);
+    b.quad(...roofPlan.map(p=>XZ(p,glassY)),[0,-1,0],'#97a9a4',18);
+    for(let k=-3;k<=3;k++){
+      const u=k*1.22;
+      d.box(...cc(u,1.17),glassY-.087,.068,.088,2.38,'#a29c90',a);
+      d.beam(cc(u,.08),cc(u,1.66),glassY-.43,glassY-.08,.032,zinc);
+    }
+    passage(roofPlan,glassY-.13,glassY+.062);
+    b.box(...cc(0,1.15),y-.2,7.88,1,2.38,'#999993',a,14,'#bbb9b4');
+    for(let k=0;k<5;k++){
+      const cy=base-F.step*k,mid=F.landing+F.run*(k+.5);
+      b.box(...cc(0,mid),y-.13,7.88,cy-y+.13,F.run+.006,'#95938f',a,14,'#b6b7b5');
+      d.box(...cc(0,mid+.153),cy-.04,7.89,.043,.057,'#d0cfca',a);
+      d.box(...cc(0,mid+.07),cy+.002,7.86,.009,.027,steel,a);
+    }
+    const slope=(u,v,h)=>XZ(cc(u,v),h);
+    b.quad(slope(-14.5,.4,y+.01),slope(-14.5,2.34,y+.01),slope(-4.1,2.34,base),slope(-4.1,.4,base),[-.074,1,-.02],'#a2a2a0',17,1,4);
+    b.box(...cc(-3.99,1.37),y-.11,.23,.91,1.94,grey,a);
+    for(const v of [.4,2.34]){
+      b.quad(slope(-14.5,v,y-.14),slope(-4.1,v,y-.14),slope(-4.1,v,base),slope(-14.5,v,y+.01),[-sin(a),0,cos(a)],'#73777b');
+      for(let i=0;i<=8;i++){
+        const pos=cc(-14.5+i*1.3,v);
+        d.cyl(...pos,y+.1*i,.031,.96,metal,6);
+      }
+      for(let s of [.27,.56,.92])d.beam(cc(-14.5,v),cc(-4.1,v),y+s,base+s,s===.92?.038:.021,metal);
+      for(let j=0;j<4;j++){
+        const lo=-14.5+j*2.6;
+        DMU.barrier(rect(...cc(lo+1.3,v),2.6,.068,a),y+1.16+j*.2);
+      }
+    }
+    // Low tree wells, lamp columns and the backs of the information boards.
+    for(const v of [10.6,20.5,30.4,40.3]){
+      const pos=F.at(48.6,v),lo=ground(...pos);
+      const ring=oval(...pos,1.87,1.87,22),hole=oval(...pos,1.63,1.63,22);
+      b.walls(ring,lo-.29,lo+.42,'#a49b8c',14);
+      b.walls(hole,lo+.17,lo+.42,grey);
+      b.flat(ring,lo+.42,'#c3b9a6',16,[hole]);
+      b.flat(hole,lo+.17,'#634b38');
+      DMU.barrier(ring,lo+.42);
+      DMU.barrier(oval(...pos,.27),lo+5.3);
+    }
+    for(const v of [5.6,25.4,35.3]){
+      const h=F.at(46.86,v),lo=ground(...h);
+      DMU.barrier(b.box(...h,lo-.13,.19,3.87,.19,'#464038',a),lo+4.22);
+      b.box(...h,lo+3.45,.29,.61,.29,'#f5d595',a,19);
+      b.box(...h,lo+4.06,.32,.11,.32,'#493f37',a);
+      for(const k of [-.124,.124])for(const s of [-.124,.124])d.box(...F.at(46.86+k,v+s),lo+3.45,.036,.61,.036,darkRed,a);
+    }
+    for(const v of [13.65,16.1,18.55]){
+      const pos=F.at(46,v),lo=ground(...pos);
+      for(let s of [-1,1])d.box(...F.at(46,v+s*.85),lo-.16,.06,1.26,.06,zinc,a);
+      const q=[[-.46,-1.16,.83],[-.46,1.16,.83],[.46,1.16,1.39],[.46,-1.16,1.39]].map(([u,w,h])=>XZ(F.at(46+u,v+w),lo+h));
+      d.quad(...q,[-.54,.84,-.15],'#a4c7d4');
+      for(let k=0;k<4;k++)d.pole(q[k],q[(k+1)%4],.038,metal,5);
+      DMU.barrier(rect(...pos,.93,2.34,a),lo+1.43);
+    }
+  }
+
+  // The footprint changes depth over the path crossing Yinghua 4.
+  function yinghuaFour({p,y,top,lv},b,d){
+    const a=bearing(p[0],p[1]),at=frame(...p[0],a);
+    const x=i=>turn(-a,p[i][0]-p[0][0],p[i][1]-p[0][1])[0];
+    const cut=(i,u)=>along(p[i],p[(i+1)%p.length],(u-x(i))/(x((i+1)%p.length)-x(i)));
+    const l=21.1,r=44.2,A=cut(0,l),B=cut(2,r),C=cut(6,r),E=cut(6,l);
+    const parts=[[p[0],A,E,...p.slice(7)],[B,...p.slice(3,7),C]];
+    const soffit=y+.5+3*(top-y-.5)/lv,ochre='#cca680';
+    for(const part of parts){
+      DMU.barrier(part,soffit);
+      b.walls(part,y-1.23,y+.5,'#988475',14);
+      for(let i=0;i<part.length;i++){
+        const u=part[i],v=part[(i+1)%part.length],L=len(u,v);
+        const wall=i===1&&part===parts[0]||i===part.length-1&&part===parts[1];
+        const tint=i===0?'#eeeae3':ochre;
+        b.wall(u,v,y+.50,soffit,tint,wall?13:0,round(L/3.3),3,0,.86);
+      }
+    }
+    const over=[A,p[1],p[2],B,C,E];
+    passage(over,soffit,top+.64);
+    b.flat(over,soffit,'#bebbb4');
+    for(const u of [24.5,36.92,41.4]){
+      for(let v of [-1.31,-14.66]){
+        const q=at(u,v),h=ground(...q);
+        const pillar=b.box(...q,h-.18,.8,soffit-h+.18,.8,white,a);
+        DMU.barrier(pillar,soffit);
+        d.box(...q,h-.17,.92,.64,.92,grey,a,14);
+        d.box(...q,soffit-.53,1.07,.53,1.05,cream,a);
+      }
+    }
+    for(let v of [-2.65,-8,-13.35]){
+      b.box(...at(32.65,v),soffit-.32,r-l,.32,.5,cream,a);
+      for(let u of [28,39])d.box(...at(u,v),soffit-.39,1.45,.075,.24,'#fff2cb',a,19);
+    }
+    for(let i=0;i<p.length;i++){
+      const u=p[i],v=p[(i+1)%p.length],L=len(u,v),n=max(1,round(L/3.31));
+      const dir=bearing(u,v),front=i===0||i===2||i===6,pt=frame(...u,dir);
+      b.wall(u,v,soffit,top,front?white:ochre,i===1?13:0,n,lv-3,0,.94);
+      if(i===1)continue;
+      if(front){
+        for(let j=0;j<=n;j++)d.box(...pt(L*j/n,.062),soffit,.23,top-soffit,.24,white,dir);
+        b.strip(u,v,soffit-.18,.47,.44,white);
+      }
+    }
+    b.flat(p,top,'#b0a498',17);
+    b.walls(p,top,top+.53,'#c6ad9b');
+    ledge(b,p,top+.51,.13,.28,cream);
+    for(const q of parts)DMU.barrier(q,top+.64);
+    for(const u of [9,72]){
+      const pos=at(u,-7);
+      b.box(...pos,top,7.4,2.29,5,ochre,a,13);
+      DMU.barrier(b.box(...pos,top+2.29,7.78,.17,5.32,cream,a),top+2.46);
+    }
+  }
   function generic(){
     const all=new Map();
     for(const item of D.buildings){
       const {id,name,p,h,lv,t,y,top,xy:[cx,cz]}=item;
+      if(id===237584159){
+        const b=new Batch(),d=new Batch();
+        yinghuaFour(item,b,d);e.add(b);e.add(d,'solid',true,230);continue;
+      }
       if(omitted.includes(id)||t==='garden')continue;
       const size=e.mobile?165:370;
       const code=[Math.floor(cx/size),Math.floor(cz/size)].join(',');
       if(!all.has(code))all.set(code,[new Batch(),new Batch()]);
       const [b,detail]=all.get(code);
       if(id===219032081){yuanhang(item,b,detail);continue}
-      const dorm=t==='dorm',ying=name.startsWith('英华'),fifth=id===1450427822;
+      if(id===1450427822){yinghuaFive(item,b,detail);continue}
+      const dorm=t==='dorm',ying=name.startsWith('英华');
       const isWhite=name.startsWith('文华')||name.startsWith('海华')||name.startsWith('舟海');
       const palette=['#c9ad93','#d4c1af','#ad6853','#e1c9ad','#c19c85','#b19284'];
       const ix=Math.abs(Math.floor(cx*17+cz*11));
@@ -623,14 +831,14 @@ DMU.architecture=function(e){
         if(L<.02)continue;
         const n=[(q[1]-a[1])/L*sgn,(a[0]-q[0])/L*sgn];
         const dir=atan2(n[1],n[0])-PI/2,cc=along(a,q,.5);
-        const rating=fifth?(j===5?1000:0):id===1454637327?(j===0?1000:0):L*(.86+n[1]*.32);
+        const rating=id===1454637327?(j===0?1000:0):L*(.86+n[1]*.32);
         if(rating>score){score=rating;main={a,q,n,cc,dir,L}}
         const row=max(1,round(L/(dorm?3.42:3.78)));
         const endWall=dorm&&L<23.2&&(ying||Math.abs(n[0])>.54);
         const aboveGate=id===1454637327&&L<17;
         const m=L<1.9||endWall||aboveGate?13:win;
-        const tint=endWall?(ying?'#e2c9ab':'#d2c8b4'):dorm&&!fifth&&n[1]>.16?'#eeeae2':co;
-        const baseTint=fifth?'#d6b594':tint;
+        const tint=endWall?(ying?'#e2c9ab':'#d2c8b4'):dorm&&n[1]>.16?'#eeeae2':co;
+        const baseTint=tint;
         b.wall(a,q,plinth,top,baseTint,m,row,lv,(j*13+ix)%61,.85);
         if(dorm&&L>5){
           const alongFace=(u,v)=>turn(dir,u,v,...cc);
@@ -721,7 +929,7 @@ DMU.architecture=function(e){
       }
       if(main&&main.L>12&&h>5&&id!==1452502559){
         const {cc,dir:a,L}=main;
-        const door=frame(...cc,a),w=min(L*.62,fifth?10.4:terrace?14:7);
+        const door=frame(...cc,a),w=min(L*.62,terrace?14:7);
         if(id===1454637327){
           const p=door(0,1.37);
           b.box(...p,y+5.75,22,5.07,3.46,white,a,13);
@@ -741,7 +949,7 @@ DMU.architecture=function(e){
         passage(rect(...door(0,1.71),w+1.6,3.83,a),y+3.69,y+4.12);
         for(const s of [-1,1])DMU.barrier(rect(...door(s*(w*.5+.24),2.8),.41,.48,a),y+3.84);
         if(dorm&&name){
-          const label=fifth?'英华五公寓':name;
+          const label=name;
           b.box(...door(0,3.58),y+3.43,w+.47,.92,.22,'#125487',a);
           plaque(...door(0,3.72),y+3.93,Math.min(w,label.length*.84),.88,a,label,{shadow:true});
           for(const s of [-1,1])for(let k=0;k<3;k++)

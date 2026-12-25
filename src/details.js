@@ -266,6 +266,217 @@ DMU.details=function(e){
     for(let k=-1;k<=1;k++)b.box(...turn(a,0,k*.18,x,z),y+.5,2.23,.055,.156,'#ac7846',a);
     for(let k=0;k<3;k++)b.box(...turn(a,0,-.24,x,z),y+.69+k*.122,2.2,.098,.06,'#9e6440',a);
   }
+  function westStadium(b,r,loc,ang,y){
+    // Follow the mapped athletics parcel. Openings are estimates from the campus views.
+    const edge=D.pitches.find(([s,p])=>s==='multi;athletics'&&p[0][0]<0)[1].map(([x,z],i)=>
+      [x,z-(i===3?1.2:i===4?1.7:0)]);
+    DMU.westEdge=edge;
+    const concrete='#c4aca0',salmon='#d09a83',coping='#e0c8b6',iron='#354948',alloy='#b7c3c2';
+    const colors=['#159887','#128ac8','#f2cf50'];
+    const line=(a,b,u)=>along(a,b,u/len(a,b));
+    const near=new Batch(),fence=new Batch(),chairs=new Batch();
+    const piers=(q,a,gate)=>{
+      const h=ground(...q),w=gate?.66:.33,hi=gate?2.34:1.88;
+      const p=b.box(...q,h-.33,w,hi+.33,w,gate?salmon:concrete,a,14);
+      b.box(...q,h+hi-.15,w+.095,.15,w+.095,coping,a);
+      if(gate)b.box(...q,h+.35,w+.02,.096,w+.02,ivory,a);
+      barrier(p,h+hi);
+    };
+    function wall(start,end){
+      const L=len(start,end),n=Math.max(1,round(L/3.04));
+      const a=bearing(start,end);
+      for(let i=0;i<n;i++){
+        const p=along(start,end,i/n),q=along(start,end,(i+1)/n);
+        const lo=ground(...p),hi=ground(...q);
+        const face=[sin(a),0,-cos(a)];
+        // Both faces of the masonry sill follow the slope, including the south end.
+        for(let s of [-1,1]){
+          const A=turn(a,0,s*.125,...p),B=turn(a,0,s*.125,...q);
+          b.quad(XZ(A,lo-.29),XZ(B,hi-.29),XZ(B,hi+.41),XZ(A,lo+.41),face,salmon,14,2,1);
+        }
+        b.beam(p,q,lo+.42,hi+.42,.135,coping);
+        b.beam(p,q,lo+1.78,hi+1.78,.043,iron);
+        fence.beam(p,q,lo+.61,hi+.61,.034,iron);
+        fence.beam(p,q,lo+1.59,hi+1.59,.026,iron);
+        for(let k=0;k<16;k++){
+          const t=(k+.5)/16,at=along(p,q,t),h=lo*(1-t)+hi*t;
+          const A=turn(a,-.017,0,...at),B=turn(a,.017,0,...at);
+          fence.wall(A,B,h+.45,h+1.83,iron);
+        }
+        if(i)piers(p,a,false);
+        const sections=1+Math.floor(abs(hi-lo)/.16);
+        for(let j=0;j<sections;j++){
+          const center=along(p,q,(j+.5)/sections);
+          const top=lo+(hi-lo)*(j+(hi>lo?1:0))/sections+1.83;
+          barrier(rect(...center,L/n/sections+.012,.27,a),top);
+        }
+      }
+    }
+    const gates=[[7,8.8,6.4],[10,81.2,8.4],[17,8.1,8.1],[19,13.2,6.4]];
+    for(let i=0;i<edge.length;i++){
+      const start=edge[i],end=edge[(i+1)%edge.length],a=bearing(start,end);
+      piers(start,a,false);
+      const gate=gates.find(g=>g[0]===i);
+      if(!gate){wall(start,end);continue}
+      const [,mid,w]=gate;
+      const left=line(start,end,mid-w/2),right=line(start,end,mid+w/2);
+      wall(start,left);wall(right,end);
+      piers(left,a,true);piers(right,a,true);
+      // Folded rail leaves stop beside the jambs, clear of the walking route.
+      for(const [pos,s] of [[left,-1],[right,1]]){
+        const at=frame(...pos,a),h=ground(...pos);
+        for(const k of [.12,.96,1.69])r.box(...at(s*1.57,-.33),h+k,2.63,.073,.075,iron,a);
+        for(let k=0;k<14;k++)r.box(...at(s*(.26+k*.2),-.33),h+.1,.038,1.72,.038,iron,a);
+      }
+    }
+    // Rows share the same footprint as their collision volumes. Side aisles get half steps.
+    function stand(P,Q,depth,rows,rise,swatch,main=false){
+      const W=len(P,Q),dir=bearing(P,Q),step=depth/rows;
+      const pos=frame(...along(P,Q,.5),dir),aisle=main?1.36:.94;
+      const cc=colors[swatch]||'#b33d36';
+      const start=main?.32:.09,seat=main?.36:.27;
+      for(let k=0;k<rows;k++){
+        const v=(k+.5)*step,h=y+start+(k+1)*rise,w=W-aisle;
+        const center=pos(0,v),back=pos(0,v+.13);
+        const front=pos(0,v-step/2+.067);
+        const footprint=b.box(...center,y-.67,w,h-y+.67,step+.012,main?'#a88375':concrete,dir,16,coping);
+        b.box(...front,h-.052,w,.055,.15,'#eedcc4',dir);
+        barrier(footprint,h);
+        const base=b.box(...back,h+.022,w-.16,seat*.54,step*.53,cc,dir);
+        barrier(base,h+seat*.58);
+        const ends=[pos(-w/2+.08,v+.34*step),pos(w/2-.08,v+.34*step)];
+        chairs.wall(...ends,h+.115,h+seat+.1,cc,24,round((w-.16)/.50),1);
+        barrier(rect(...pos(0,v+.34*step),w-.16,.067,dir),h+seat+.1);
+        for(let side of [-1,1]){
+          for(let j=0;j<2;j++){
+            const dh=h-(1-j)*rise*.5;
+            const m=pos(side*(W*.5-aisle*.25),v+(j-.5)*step*.5);
+            b.box(...m,y-.68,aisle*.5,dh-y+.68,step*.51,salmon,dir,16,coping);
+          }
+          barrier(rect(...pos(side*(W*.5-aisle*.25),v),aisle*.5,step,dir),h);
+        }
+      }
+      const height=y+start+rows*rise;
+      const rear0=pos(-W/2,depth),rear1=pos(W/2,depth);
+      const wall=b.strip(rear0,rear1,height-.14,.32,.37,salmon);
+      barrier(wall,height+.23);
+      b.beam(rear0,rear1,height+1.06,height+1.06,.044,iron);
+      r.beam(rear0,rear1,height+.59,height+.59,.031,iron);
+      for(let i=0,n=round(W/1.28);i<=n;i++)r.cyl(...along(rear0,rear1,i/n),height+.18,.032,.89,iron,4);
+      barrier(rect(...pos(0,depth),W,.12,dir),height+1.1);
+    }
+    // Local +v on each section points outwards from the track.
+    const curve=(theta,s=-1)=>loc(49.45*cos(theta),42.5*s+49.45*sin(theta));
+    for(let k=0;k<8;k++){
+      const a=-2.22+k*2.22/8;
+      stand(curve(a+2.22/8),curve(a),4.26,6,.326,[0,0,1,1,2,2,0,1][k]);
+    }
+    stand(loc(49.45,-37.4),loc(49.45,-42.5),4.26,6,.326,1);
+    for(let k=0;k<6;k++){
+      const v=-26.3+k*68.8/6;
+      stand(loc(49.45,v+68.8/6),loc(49.45,v),4.26,6,.326,[1,1,2,2,0,0][k]);
+    }
+    for(let k=0;k<2;k++)stand(curve((k+1)*.23,1),curve(k*.23,1),4.26,6,.326,k?1:0);
+    for(let s of [-1,1])for(let k=0;k<3;k++){
+      const v=s*(17.75+10.7*(k+.5));
+      stand(loc(-50.82,v-5.35),loc(-50.82,v+5.35),14.62,17,.415,[0,2,1][k],true);
+    }
+    // Centre tribune, press bench and the wide stairs on each side.
+    stand(loc(-54.66,-13.8),loc(-54.66,13.8),10.78,12,.409,3,true);
+    for(let s of [-1,1]){
+      for(let k=0;k<31;k++){
+        const u=49.85+(k+.5)*.50,top=y+(k+1)*.2377;
+        b.box(...loc(-u,s*15.775),y-.56,.51,top-y+.56,3.94,salmon,ang,16,coping);
+      }
+      barrier(rect(...loc(-65.39,s*15.775),.14,3.94,ang),y+8.45);
+      b.box(...loc(-65.39,s*15.775),y+7.32,.14,1.13,3.94,salmon,ang);
+      for(let v of [14.03,17.54]){
+        for(let seg=0;seg<8;seg++){
+          const u=49.97+(seg+.5)*1.91;
+          barrier(rect(...loc(-u,s*v),1.91,.075,ang),y+1.15+(u+.955-49.85)*.4754);
+        }
+        for(let k=0;k<=8;k++){
+          const u=49.97+k*1.91;
+          r.cyl(...loc(-u,s*v),y+(u-49.85)*.4754,.039,1.17,alloy,6);
+        }
+        for(const dh of [.6,1.11])r.beam(loc(-49.97,s*v),loc(-65.25,s*v),y+dh,y+dh+7.26,.044,alloy);
+      }
+    }
+    for(let k=0;k<11;k++){
+      const u=49.76+(k+.5)*.44;
+      b.box(...loc(-u,0),y-.44,.451,.44+(k+1)*.177,27.64,'#bf7666',ang,16,'#d18f80');
+    }
+    barrier(b.box(...loc(-54.68,0),y+1.91,.37,.87,27.46,'#ac6657',ang,14),y+2.78);
+    b.box(...loc(-54.68,0),y+2.78,.52,.1,27.55,coping,ang);
+    for(let k=-9;k<=9;k++)r.box(...loc(-54.18,k*1.333),y+2.79,.75,.69,1.28,'#b54236',ang,16,'#c44738');
+    barrier(rect(...loc(-54.18,0),.75,25.3,ang),y+3.48);
+    const roofH=u=>y+13.65-(u-48.35)*.09;
+    const span=35.5;
+    for(let side of [0,1]){
+      const h=side?.16:0;
+      const corner=(u,z)=>XZ(loc(-u,z),roofH(u)+h);
+      b.quad(corner(48.35,-span/2),corner(48.35,span/2),corner(66.45,span/2),corner(66.45,-span/2),[side?-.09:.09,side?1:-1,0],side?'#2487bd':'#547889');
+    }
+    for(let u of [48.35,66.45])b.box(...loc(-u,0),roofH(u)-.17,.19,.34,span+.12,alloy,ang);
+    for(let v of [-17.72,-11.83,-5.92,0,5.92,11.83,17.72]){
+      for(let dh of [-.18,-1.13])b.beam(loc(-48.35,v),loc(-66.45,v),roofH(48.35)+dh,roofH(66.45)+dh,.093,alloy);
+      for(let k=0;k<16;k++){
+        const u=48.35+18.1*k/16,u1=u+18.1/16;
+        r.beam(loc(-u,v),loc(-u1,v),roofH(u)-(k%2?.18:1.13),roofH(u1)-(k%2?1.13:.18),.049,alloy);
+      }
+    }
+    for(let u of [48.47,65.6]){
+      b.box(...loc(-u,0),roofH(u)-1.21,.13,.14,span,alloy,ang);
+      for(let j=0;j<36;j++){
+        const v=-17.75+span*j/36;
+        r.beam(loc(-u,v),loc(-u,v+span/36),roofH(u)-(j%2?.18:1.13),roofH(u)-(j%2?1.13:.18),.047,silver);
+      }
+    }
+    for(let v of [-13.7,-4.56,4.56,13.7])for(let u of [55.51,65.29]){
+      const pt=loc(-u,v);
+      b.cyl(...pt,y,.324,roofH(u)-y-.15,'#1874a4',10);
+      barrier(oval(...pt,.33,.33,10),roofH(u));
+    }
+    for(let i=0;i<8;i++){
+      const u=48.35+(i+.5)*18.1/8;
+      DMU.passage(rect(...loc(-u,0),18.1/8,span,ang),roofH(u)-1.32,roofH(u)+.26);
+    }
+    for(const [u,v] of [[-48.5,-51.5],[-48.5,54],[45.48,71.36],[45.48,-71.36]]){
+      const pos=loc(u,v),a=bearing(pos,loc(0,0));
+      const h=ground(...pos);
+      b.cyl(...pos,h-.19,.39,27.2,'#8c9496',10,.168);
+      b.cyl(...pos,h-.12,.55,.91,'#9b9c97',10);
+      barrier(oval(...pos,.55,.55,10),h+.8);
+      barrier(oval(...pos,.34,.34,10),h+27);
+      const top=frame(...pos,a);
+      for(let k=-2;k<=2;k++)for(let j=0;j<3;j++){
+        b.box(...top(j*.12,k*.77),h+25.18+j*.76,.51,.69,.73,'#636e72',a);
+        b.box(...top(j*.12+.26,k*.77),h+25.26+j*.76,.042,.54,.59,'#fff1c8',a,19);
+      }
+      DMU.passage(rect(...top(.12,0),.8,3.82,a),h+25.18,h+27.4);
+      for(let k of [-.67,.67])r.box(...top(k,0),h+24.89,.058,.083,4.42,alloy,a);
+    }
+    // Training goals stand on the touchlines, with the open face toward the pitch.
+    for(let s of [-1,1])for(let t of [-1,1]){
+      const v=29*t;
+      for(let k of [-1,1]){
+        const q=loc(s*33.68,v+k*2.5);
+        b.cyl(...q,y,.053,1.94,ivory,6);
+        b.beam(q,loc(s*34.91,v+k*2.5),y+1.92,y+.06,.037,ivory);
+        barrier(oval(...q,.056,.056,6),y+1.94);
+      }
+      const bar=b.box(...loc(s*33.68,v),y+1.89,.092,.092,5.11,ivory,ang);
+      DMU.passage(bar,y+1.89,y+1.982);
+      for(let i=0;i<=19;i++){
+        const z=v+(i/19-.5)*5;
+        near.beam(loc(s*33.68,z),loc(s*34.91,z),y+1.91,y+.07,.009,silver);
+      }
+    }
+    e.add(near,'solid',false,110);
+    e.add(fence,'solid',false,275);
+    e.add(chairs,'solid',false,375);
+  }
+
   function games(){
     for(const [x,z,ang,y]of D.stadiums){
       const loc=frame(x,z,ang),b=area(x,z),r=area(x,z,350),side=x<0?-1:1;
@@ -278,6 +489,12 @@ DMU.details=function(e){
         }
         b.box(...goal,y+2.42,7.44,.12,.12,ivory,ang);
         for(let k=-3.6;k<=3.65;k+=.24)r.pole(XZ(loc(k,52*s),y+2.42),XZ(loc(k,54.08*s),y+.13),.009,ivory,3);
+        if(x<0){
+          for(let k of [-1,1])barrier(oval(...loc(k*3.66,52*s),.08,.08,6),y+2.47);
+          DMU.passage(rect(...goal,7.44,.12,ang),y+2.42,y+2.54);
+          for(let k=1;k<11;k++)r.box(...loc(0,s*(52+k*.185)),y+2.42-k*.205,7.32,.015,.018,ivory,ang);
+          continue;
+        }
         for(let j=-2;j<=2;j++){
           const p=loc(s*49.26,18.9*j);
           b.cyl(...p,y-.82,.209,16.84,silver,7,.12);
@@ -285,24 +502,15 @@ DMU.details=function(e){
           for(let t=-1;t<2;t++)b.box(...loc(s*49.04,18.9*j+t*.78),y+15.44,.24,.66,.61,'#fff1c7',ang,19);
         }
       }
+      if(x<0){westStadium(b,r,loc,ang,y);continue}
       for(let j=0;j<11;j++){
-        const w=x<0?105:87;
+        const w=87;
         const q=loc((48.5+j*1.03)*side,0);
         b.box(...q,y-.8,1.1,1.24+j*.425,w,'#b5b3aa',ang);
         for(let t=0;t<7;t++){
-          const color=x<0?['#287abe','#3383b8','#f1ba39','#49a248','#f1ba39','#3383b8','#287abe'][t]:['#bc5136','#be6e43','#b34d37','#869db2'][j%4];
+          const color=['#bc5136','#be6e43','#b34d37','#869db2'][j%4];
           b.box(...loc((48.5+j*1.03)*side,(t-3)*w/7),y+.43+j*.425,.68,.39,w/7-1.57,color,ang);
         }
-      }
-      if(x<0){
-        for(let i=-3;i<=3;i++){
-          const u=loc(side*59.5,i*13.25),q=loc(side*43.9,i*13.25);
-          b.cyl(...u,y-.57,.212,12.08,silver,8);
-          b.pole(XZ(u,y+10.24),XZ(q,y+12.48),.145,silver);
-          b.pole(XZ(u,y+7.34),XZ(q,y+12.48),.115,silver);
-        }
-        for(let j=0;j<13;j++)b.box(...loc(side*(44+j*1.38),0),y+12.53-j*.15,1.41,.17,89,j%3?'#3d88b7':'#2f6c9e',ang);
-          DMU.passage(rect(...loc(side*52.3,0),17.9,89,ang),y+10.7,y+12.7);
       }
       barrier(rect(...loc(side*53,0),10,93,ang),y+5.1);
     }
@@ -341,6 +549,7 @@ DMU.details=function(e){
   function street(){
     const lamps=[];
     for(const [x,z,a]of D.lamps){
+      if(Math.hypot(x+257,z+10)<4.5)continue;
       if(Math.abs(x)>880||Math.abs(z)>525||water(x,z)||obstacleHeight(x,z)||lamps.some(p=>Math.hypot(p[0]-x,p[1]-z)<16))continue;
       if(!inside(x,z,D.campus)&&rand()>.4)continue;
       lamps.push([x,z,a]);
