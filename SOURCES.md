@@ -23,7 +23,7 @@
 ## 建筑外观和文字核对
 
 - [本科招生网教学楼照片](https://bkzs.dlmu.edu.cn/xxfz/xxhj/jxl.htm)中，学汇楼、远航楼为竖排楼名，老馆立面为“图书馆”和“WEST LIBRARY”。远航楼英文依照实拍竖向排版。字型为近似，未复制原书法。
-- [校方广场照片](https://www.dlmu.edu.cn/2024xz/images/pubwq/pice5.jpg)可见蓝色横幅，招生网正面照片中横梁为白色。横幅全文、日期及 2026 年具体悬挂情况未核实，模型采用未悬挂横幅的版本。
+- [校方广场照片](https://www.dlmu.edu.cn/2024xz/images/pubwq/pice5.jpg)和[2025 年校园开放日报道](https://app.gaokaozhitongche.com/newsguide/h/MX0qaPPg)中可见蓝色横幅，招生网正面照片中横梁为白色。横幅全文、日期及 2026 年具体悬挂情况未核实，模型采用未悬挂横幅的版本。
 - [西山校园航拍](https://www.bilibili.com/video/BV12z4y1G7CG/)与[2025 年校园航拍](https://www.bilibili.com/video/BV1Zte1z8Egx/)用于核对内院树阵、十字步道、草坪、教学楼架空通道、屋顶及西山看台。
 - [东山航拍](https://www.bilibili.com/video/BV1NH4y1Z7UG/)、[地面视角](https://www.bilibili.com/video/BV1qH4y1r7RB/)、[夜景](https://www.bilibili.com/video/BV1Uh4y167K3/)与[图书馆视频](https://www.bilibili.com/video/BV1Lh4y1y7St/)用于外观比对。[720 云](https://www.720yun.com/t/376jusmkvy8?scene_id=26539662)仅参考可见航拍总览。本站全景由本地模型渲染生成。
 

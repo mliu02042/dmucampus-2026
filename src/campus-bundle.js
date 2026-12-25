@@ -2486,7 +2486,7 @@ DMU.start=function(e){
   const defaults=e?.quality||1;
   let panorama=false,cubeId='',cubeYaw=0,cubePitch=0,cubeScale=1;
   $('compatMode').onclick=()=>{
-    const link=new URL(location.href);link.hash=byId[chosen]?chosen:'ring';
+    const link=new URL(location.href);link.hash=byId[chosen]||map.buildings.some(b=>b.id===chosen)?chosen:'ring';
     if(e)link.searchParams.set('lite','1');else link.searchParams.delete('lite');
     if(link.search===location.search)location.reload();else location.href=link.href;
   };
@@ -3252,10 +3252,16 @@ DMU.start=function(e){
     root.addEventListener('webglcontextrestored',()=>{e.shadow();dirty=true;toast('三维画面已恢复')});
   }
   enableTouch(touchEnabled);
-  const key=location.hash.slice(1);
-  const first=byId[key]||map.buildings.find(b=>b.id===key)||byId.ring;
-  const params=new URLSearchParams(location.search);
-  jump(first,params.has('walk')||(inWeChat&&!params.has('fly')&&!key),0);promptGesture();paint(performance.now(),true);requestAnimationFrame(frame);
+  function openLocation(){
+    const key=location.hash.slice(1);
+    const dest=(Object.prototype.hasOwnProperty.call(byId,key)&&byId[key])||map.buildings.find(b=>b.id===key)||byId.ring;
+    const params=new URLSearchParams(location.search);
+    jump(dest,params.has('walk')||(inWeChat&&!params.has('fly')&&!key),0);
+    paint(performance.now(),true);
+  }
+  openLocation();
+  window.addEventListener('hashchange',openLocation);
+  promptGesture();requestAnimationFrame(frame);
   DMU.runtime={get pose(){return pose},get selected(){return chosen},get walking(){return isWalk},get lift(){return lift},get touch(){return touchEnabled},get transitioning(){return !!transition},get thirdPerson(){return thirdPerson},get tour(){return trail},map,jump,zoom,paint};
 };
 
